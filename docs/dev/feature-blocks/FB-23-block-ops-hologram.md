@@ -77,7 +77,7 @@ ai:
 
 ```
 jarvis, taruh 5 batu di 100 64 200
-expect: hologram blok muncul, tanya ya/tidak, setelah "ya" blok terpasang, /jeeves undo membatalkan
+expect: hologram blok muncul, tanya ya/tidak, setelah "ya" blok terpasang, /friday undo membatalkan
 jarvis, hancurkan blok di 100 64 200
 expect: konfirmasi, blok hilang, hasil masuk inventory Jarvis
 ```

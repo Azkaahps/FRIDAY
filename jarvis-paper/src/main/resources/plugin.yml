@@ -17,6 +17,7 @@ commands:
     description: Jarvis AI Companion commands
     usage: /jarvis <subcommand>
     permission: jarvis.use
+    aliases: [friday]   # FRIDAY fork: /friday answers to the same command tree
 permissions:
   jarvis.use:
     description: Basic Jarvis usage

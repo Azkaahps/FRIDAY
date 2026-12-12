@@ -1,6 +1,6 @@
 # Jarvis Changelog
 
-## Jeeves fork — FB-22 (2026-12-12) — Visibilitas balasan AI per pemain
+## FRIDAY fork — FB-22 (2026-12-12) — Visibilitas balasan AI per pemain
 
 - **AI replies can be public.** New `intent.ReplySink` is the single place a
   chat reply line is delivered. Per-player choice (`ai.reply-visibility`,
@@ -16,7 +16,7 @@
 - Voice and console keep their own responder; only chat answers broadcast.
 - Tests: `ReplySinkTest` (6 cases). Suite 430 → 436, all green.
 
-## Jeeves fork — FB-20 (2026-12-12) — Deposit tanpa batas jarak
+## FRIDAY fork — FB-20 (2026-12-12) — Deposit tanpa batas jarak
 
 - **Deposit chest any distance away.** `DepositManager` no longer refuses a
   chest over the hardcoded 64-block cap: `chest.max-deposit-distance`

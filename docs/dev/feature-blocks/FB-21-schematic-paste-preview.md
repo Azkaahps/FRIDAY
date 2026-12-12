@@ -4,7 +4,7 @@
 
 ## Goal
 
-`/jeeves schematic paste <nama>` tidak menaruh blok sebelum pemain melihat garis box,
+`/friday schematic paste <nama>` tidak menaruh blok sebelum pemain melihat garis box,
 laporan bentrok, dan menekan Confirm. Garis bisa diatur (geser/rotasi/flip) seperti Litematica.
 
 ## Audit first (sudah dikerjakan)
@@ -76,8 +76,8 @@ preview:
 ## In-game test
 
 ```
-/jeeves schematic paste rumah_kecil     # di lokasi kosong
+/friday schematic paste rumah_kecil     # di lokasi kosong
 expect: garis muncul, "0 blok bentrok", tombol Konfirmasi
-/jeeves schematic paste rumah_kecil     # di tengah base yang sudah ada
+/friday schematic paste rumah_kecil     # di tengah base yang sudah ada
 expect: laporan persen + outline merah tembus pandang pada blok yang bentrok
 ```

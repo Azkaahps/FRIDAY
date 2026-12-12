@@ -66,10 +66,10 @@ ai:
 ## In-game test
 
 ```
-/jeeves  → menu → Settings → Balasan AI: privat
-/jeeves status
+/friday  → menu → Settings → Balasan AI: privat
+/friday status
 expect: hanya penanya yang melihat "Jarvis: …"
-/jeeves  → menu → Settings → Balasan AI: publik
-/jeeves status
+/friday  → menu → Settings → Balasan AI: publik
+/friday status
 expect: semua pemain melihat "Jarvis: …" dengan format sama, bukan [Server]
 ```

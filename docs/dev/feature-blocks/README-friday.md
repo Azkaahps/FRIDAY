@@ -1,12 +1,12 @@
-# Jeeves fork — block plan (FB-20 … FB-24)
+# FRIDAY fork — block plan (FB-20 … FB-24)
 
-Fork kerja: `Azkaahps/jeeves-mc`, basis `iamgadgetman/jarvis` @ `5666294` (0.18.0, MIT).
+Fork kerja: `Azkaahps/FRIDAY`, basis `iamgadgetman/jarvis` @ `5666294` (0.18.0, MIT).
 Toolchain: Temurin JDK 25.0.5.1 + Maven 3.9.16 (`~/.local/opt/env-jarvis.sh`).
 
 ## Baseline (verified 2026-12-09)
 
 ```
-cd ~/jeeves-mc && mvn -B -pl jarvis-core test
+cd ~/friday-mc && mvn -B -pl jarvis-core test
 Tests run: 423, Failures: 0, Errors: 0, Skipped: 0, Time: 53.8 s
 ```
 

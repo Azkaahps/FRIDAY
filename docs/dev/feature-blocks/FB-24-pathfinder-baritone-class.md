@@ -106,9 +106,9 @@ Di `jarvis-nav` (grid sintetis, tanpa server):
 ## In-game test
 
 ```
-/jeeves come          # dari jarak 300+ blok, lintas hutan dan sungai
+/friday come          # dari jarak 300+ blok, lintas hutan dan sungai
 expect: jalan tanpa "The chest is rather far from here"-style menyerah, tanpa teleport
 
-/jeeves mine here     # mulai dari balik dinding batu, bawa pickaxe batu
+/friday mine here     # mulai dari balik dinding batu, bawa pickaxe batu
 expect: hanya kalau ai.break-through true — dia menembus dinding batu; kalau false — memutar lewat pintu
 ```
