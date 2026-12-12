@@ -10,5 +10,13 @@ public enum MoveType {
     SWIM,
     CLIMB_UP,
     CLIMB_DOWN,
-    DOOR
+    DOOR,
+    /** Break the block in front and walk into the gap (FB-24). */
+    BREAK,
+    /** Sprint-jump a 2-3 block gap, Baritone-style (FB-24). */
+    PARKOUR,
+    /** A planned drop, safe by construction (FB-24). */
+    FALL,
+    /** Place a block (below or ahead) to cross a hole (FB-24). */
+    BRIDGE
 }

@@ -160,6 +160,23 @@ class PathFollowerTest {
     }
 
     @Test
+    void stuckIsSignalledOnceAndStaysSet() {
+        GridTerrain t = GridTerrain.floor(10);
+        Path p = new AStar(t).find(new BlockPos(0, 1, 0), new BlockPos(6, 1, 0));
+        PathFollower f = new PathFollower(p, new PathFollower.Settings(0.35, 10, 6.0, 1.3));
+        int stuckTick = -1;
+        for (int tick = 0; tick < 200; tick++) {
+            f.tick(new Vec3(0.5, 1, 0.5), true, false);   // he never moves
+            if (f.isStuck() && stuckTick < 0) stuckTick = tick;
+            if (stuckTick >= 0) {
+                assertTrue(f.isStuck(), "stuck must not clear after being set at tick " + stuckTick);
+            }
+        }
+        assertTrue(stuckTick > 0, "stuck fired");
+        assertTrue(stuckTick >= 11, "fired only after the stuck-after threshold");
+    }
+
+    @Test
     void reportsStrayWhenCarriedAway() {
         GridTerrain t = GridTerrain.floor(20);
         Sim sim = new Sim(t, new Vec3(0.5, 1, 0.5));

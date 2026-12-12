@@ -4,6 +4,7 @@ import com.gadgetman.jarvis.Jarvis;
 import com.gadgetman.jarvis.core.platform.Butler;
 import com.gadgetman.jarvis.core.platform.Entity;
 import com.gadgetman.jarvis.core.platform.Owner;
+import com.gadgetman.jarvis.nav.PathDriver;
 import com.gadgetman.jarvis.core.platform.Slot;
 import com.gadgetman.jarvis.core.platform.World;
 import com.gadgetman.jarvis.core.world.BlockPos;
@@ -55,6 +56,9 @@ public final class CitizensButler implements Butler {
     private final Jarvis plugin;
     private final CitizensNPCProvider provider;
     private final UUID ownerId;
+    /** The planner-engine driver (FB-24), rebuilt when the butler's world changes. */
+    private com.gadgetman.jarvis.nav.PathDriver pathDriver;
+    private org.bukkit.World driverWorld;
 
     CitizensButler(Jarvis plugin, CitizensNPCProvider provider, UUID ownerId) {
         this.plugin = plugin;
@@ -231,14 +235,62 @@ public final class CitizensButler implements Butler {
     public void navigateTo(Vec3 target) {
         NPC npc = spawnedNpc();
         if (npc == null) return;
+        if (plannerEngine()) {
+            plannerMover().go(pos(), target, mover(npc));
+            return;
+        }
         Navigator nav = npc.getNavigator();
         if (nav != null) nav.setTarget(here(target));
+    }
+
+    // ---- FB-24: planner engine (our path, Citizens walks the waypoints) ----
+
+    private boolean plannerEngine() {
+        return plugin.getConfig().getString("pathing.engine", "citizens").equalsIgnoreCase("planner");
+    }
+
+    private com.gadgetman.jarvis.nav.PathDriver plannerMover() {
+        org.bukkit.World bw = null;
+        NPC npc = spawnedNpc();
+        if (npc != null && npc.getEntity() != null) bw = npc.getEntity().getWorld();
+        if (bw == null) bw = Bukkit.getWorlds().get(0);
+        if (pathDriver == null || !bw.equals(driverWorld)) {
+            driverWorld = bw;
+            pathDriver = new com.gadgetman.jarvis.nav.PathDriver(
+                    plugin.getPlatform(), new PaperWorld(bw),
+                    com.gadgetman.jarvis.ai.BreakThroughPolicy.from(plugin.getPlatform().config()));
+        }
+        return pathDriver;
+    }
+
+    private com.gadgetman.jarvis.nav.PathDriver.Mover mover(NPC npc) {
+        return new com.gadgetman.jarvis.nav.PathDriver.Mover() {
+            @Override public void moveTo(Vec3 standAt) {
+                Navigator nav = npc.getNavigator();
+                if (nav != null) nav.setTarget(here(standAt));
+            }
+            @Override public void teleport(Vec3 standAt, com.gadgetman.jarvis.core.world.Look look) {
+                CitizensButler.this.teleport(standAt, look);
+            }
+        };
     }
 
     @Override
     public void navigateTo(Vec3 target, Runnable onStuck) {
         NPC npc = spawnedNpc();
         if (npc == null) return;
+        if (plannerEngine()) {
+            PathDriver.Mover m = mover(npc);
+            PathDriver d = plannerMover();
+            Runnable wrapped = onStuck == null ? null : () -> d.onStuck(pos(), m);
+            d.go(pos(), target, m);
+            // The Citizens stuck action is still the watchdog's trigger.
+            if (wrapped != null && npc.getNavigator() != null) {
+                npc.getNavigator().getLocalParameters().stuckAction(
+                        (n, navigator) -> { wrapped.run(); return false; });
+            }
+            return;
+        }
         Navigator nav = npc.getNavigator();
         if (nav.isNavigating()) nav.cancelNavigation();
         nav.setTarget(here(target));

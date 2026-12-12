@@ -26,6 +26,15 @@ public interface Terrain {
     /** Lava, fire, cactus, magma, berry bushes, powder snow: never step here or on it. */
     boolean isHazard(BlockPos pos);
 
+    /** A block a body could mine through (never bedrock, liquids or hazards). */
+    boolean isBreakable(BlockPos pos);
+
+    /**
+     * How expensive it is to break this block, 1.0 for dirt, higher for stone.
+     * Meaningful only when {@link #isBreakable} is true.
+     */
+    double breakCost(BlockPos pos);
+
     int minY();
 
     int maxY();

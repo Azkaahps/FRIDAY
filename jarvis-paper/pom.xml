@@ -41,6 +41,11 @@
             <groupId>com.gadgetman</groupId>
             <artifactId>jarvis-core</artifactId>
         </dependency>
+        <!-- FB-24: the planner driver (jarvis-nav) rides on top of core. -->
+        <dependency>
+            <groupId>com.gadgetman</groupId>
+            <artifactId>jarvis-nav</artifactId>
+        </dependency>
 
         <!--
             Tests. The combat doctrine is a pure function of its situation and

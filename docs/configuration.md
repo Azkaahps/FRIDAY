@@ -104,6 +104,18 @@ block-ops:                  # manual block ops (FB-23)
   ghost-glowing: true       # ghosts render translucent and see-through
   source: jarvis-inventory  # jarvis-inventory | conjure (conjure requires jarvis.admin)
 
+pathing:                    # Baritone-class pathfinding (FB-24)
+  engine: citizens          # citizens (native A*) | planner (our path, Citizens walks)
+  segment-chunk-radius: 8   # planner node budget per segment
+  max-fall: 3               # safe fall height
+  allow-parkour: true       # sprint-jump 2-3 block gaps
+  allow-break-through: false # follow ai.break-through when true
+  allow-place-bridge: true  # place a block under his feet to cross a hole
+  bridge-block: minecraft:cobblestone
+  cache-chunks: 4096        # chunk cache size for the 2-bit block status
+  repath-after-stuck-ticks: 60
+  teleport-last-resort-range: 32
+
 natural-language:
   enabled: true
   prefix: "jarvis"

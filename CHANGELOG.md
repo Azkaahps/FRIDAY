@@ -1,5 +1,31 @@
 # Jarvis Changelog
 
+## FRIDAY fork — FB-24 (2026-12-12) — Pathfinding kelas Baritone
+
+- **New moves in `jarvis-nav`.** `MoveType` gains BREAK, PARKOUR, FALL,
+  BRIDGE. A* breaks thin (1-2 block) walls when `ai.break-through` +
+  whitelist allow it (cost is tool-aware: a good tool multiplies the mining
+  cost), sprint-jumps 2-3 block gaps only over a real hole (never over walls,
+  lava or water), takes safe planned drops (`pathing.max-fall`, default 3 —
+  deeper without water is routed around), and bridges holes by placing a
+  block under his feet (`pathing.bridge-block`).
+- **Chunk cache.** `ChunkCacheTerrain` keeps a 2-bit block status per chunk,
+  LRU at `pathing.cache-chunks` (4096) — repeated searches over the same
+  area stop re-reading blocks.
+- **Long trips chain.** `PathChainer` stitches budget-sized partial searches
+  end to end, so a destination beyond one search's radius is reached
+  segment by segment.
+- **Driver + watchdog.** `PathDriver` (jarvis-nav) runs the planner path
+  through `PathFollower`, performs the special moves (break the column,
+  place the bridge block), repaths on stuck/stray, and teleports only as the
+  last resort within `pathing.teleport-last-resort-range` (32, FB-20 rule).
+- **`pathing.engine: planner`** routes Citizens navigation through the driver
+  (our path, Citizens walks the waypoints); default `citizens` keeps the
+  native A*. jarvis-paper now depends on jarvis-nav.
+- Tests: AStarTest 15 → 22 (break tool/no-tool, parkour 3/4, fall 2/40,
+  bridge, chunk cache, chain), PathFollowerTest +1 (stuck signalled once).
+  Nav suite 26 → 35. Reactor 478 → 487, all green.
+
 ## FRIDAY fork — FB-23 (2026-12-12) — Aksi blok manual + hologram blok
 
 - **Exact block ops from chat or command.** New `npc.BlockOpsService`: the AI
