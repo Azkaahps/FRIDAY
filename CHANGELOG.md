@@ -1,5 +1,21 @@
 # Jarvis Changelog
 
+## Jeeves fork — FB-20 (2026-12-12) — Deposit tanpa batas jarak
+
+- **Deposit chest any distance away.** `DepositManager` no longer refuses a
+  chest over the hardcoded 64-block cap: `chest.max-deposit-distance`
+  (default 64, `0` = unlimited) now decides. When the cap is raised, the
+  effective Citizens navigator range follows it so a deposit run does not
+  stop mid-path and fall into the teleport watchdog.
+- **Chunk guard.** With `chest.require-loaded-chunk: true` (default), a
+  deposit to a chest whose chunk is not loaded cancels up front with a clear
+  message — no navigation, no teleport, no nudge.
+- **Stuck-nudge is close-range only.** The stalled-walking teleport nudge now
+  fires only when the chest is within `chest.teleport-nudge-max-range`
+  (default 32). A distant stalled run reports progress instead of teleporting.
+- Tests: `DepositManagerTest` (7 cases) — far chest capped/unlimited,
+  unloaded chunk, nudge range. Suite 423 → 430, all green.
+
 ## v0.18.0 (2026-11-15) — Jarvis settles in
 
 ### Security

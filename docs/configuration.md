@@ -78,6 +78,11 @@ mining:
   max-ores: 10
   tool: DIAMOND_PICKAXE
 
+chest:                      # deposit chest (FB-20)
+  max-deposit-distance: 64  # how far he'll walk to the chest; 0 = unlimited
+  require-loaded-chunk: true # refuse to start when the chest's chunk isn't loaded
+  teleport-nudge-max-range: 32 # stuck-nudge teleport only this close; farther = report only
+
 natural-language:
   enabled: true
   prefix: "jarvis"

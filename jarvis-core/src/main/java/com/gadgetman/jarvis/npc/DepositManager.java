@@ -72,6 +72,8 @@ public class DepositManager {
 
     private static final double CHEST_REACH = 2.8;
     private static final int WALK_NUDGE_TICKS = 10;   // 10s of stalled walking before nudging
+    /** Default cap on how far he'll walk to a chest (FB-20): read from config
+     *  {@code chest.max-deposit-distance}; 0 or negative means unlimited. */
     private static final double MAX_DEPOSIT_DISTANCE = 64.0;
 
     private com.gadgetman.jarvis.onboarding.Milestones milestones = com.gadgetman.jarvis.onboarding.Milestones.NONE;
@@ -207,9 +209,32 @@ public class DepositManager {
     /**
      * The walking + dumping routine. Calls onComplete afterwards (used by
      * the branch miner to resume digging after an auto-deposit).
+     *
+     * <p>FB-20: how far he is allowed to go and whether he may leave for a
+     * chest whose chunk is not loaded come from config, so a distant chest
+     * (or a whole other corner of the world) is no longer refused out of
+     * hand. The chunk guard replaces the old hard distance refusal when a
+     * far-away chest simply is not loaded yet.
      */
     public void startDepositRun(Owner player, Site chest, Runnable onComplete) {
         Butler butler = host.butler(player);
+        Config config = platform.config();
+        double maxDistance = config.getDouble("chest.max-deposit-distance", MAX_DEPOSIT_DISTANCE);
+        boolean requireLoaded = config.getBoolean("chest.require-loaded-chunk", true);
+        double nudgeMaxRange = config.getDouble("chest.teleport-nudge-max-range", 32.0);
+
+        // A chest whose chunk is not loaded cannot be reached by walking, and
+        // teleporting straight to it would drop him into a half-built world.
+        // Refuse up front — no navigation, no nudge (FB-20).
+        if (requireLoaded) {
+            BlockPos chestBlock = chest.block();
+            if (!chest.world().isChunkLoaded(chestBlock.x() >> 4, chestBlock.z() >> 4)) {
+                host.say(player, "The chest is in a chunk nobody has loaded, sir. I'll hold onto things for now.");
+                onComplete.run();
+                return;
+            }
+        }
+
         Vec3 chestCentre = chest.block().center();
         Vec3 standAt = chest.block().standing().add(0, 1, 0);
         butler.applyNavigationDefaults(null);
@@ -238,7 +263,8 @@ public class DepositManager {
                     return;
                 }
 
-                if (dist > MAX_DEPOSIT_DISTANCE) {
+                // 0 or negative = no distance cap (FB-20).
+                if (maxDistance > 0 && dist > maxDistance) {
                     self.cancel();
                     host.taskDone(player, self);
                     host.say(player, "The chest is rather far from here, sir. I'll hold onto things for now.");
@@ -259,9 +285,15 @@ public class DepositManager {
                 }
 
                 if (stalled > WALK_NUDGE_TICKS) {
-                    // Last resort within butler rules: short-range teleport
-                    butler.cancelNavigation();
-                    butler.teleport(standAt, new Look(butler.look().yaw(), 0));
+                    if (dist <= nudgeMaxRange) {
+                        // Last resort within butler rules: short-range teleport (FB-20:
+                        // only when the chest is close; a distant chest gets a report).
+                        butler.cancelNavigation();
+                        butler.teleport(standAt, new Look(butler.look().yaw(), 0));
+                    } else {
+                        host.say(player, "I'm not getting any closer to the chest, sir — "
+                                + (int) dist + " blocks to go. I'll keep at it.");
+                    }
                     stalled = 0;
                 }
             }
