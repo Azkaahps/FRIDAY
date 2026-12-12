@@ -500,6 +500,20 @@ block-ops:
   ghost-glowing: true           # Ghosts render translucent and see-through
   source: jarvis-inventory      # jarvis-inventory | conjure (conjure requires jarvis.admin)
 
+# ========== PATHING (FB-24) ==========
+pathing:
+  engine: citizens              # citizens (native A*) | planner (Baritone-class path, Citizens walks)
+  segment-chunk-radius: 8       # Planner node budget per search segment (~radius * 250 nodes)
+  max-fall: 3                   # Safe fall height the planner may take on its own
+  allow-parkour: true           # Sprint-jump 2-3 block gaps
+  allow-break-through: false    # Follow ai.break-through when true
+  allow-place-bridge: true      # Place a block under his feet to cross a hole
+  bridge-block: minecraft:cobblestone  # Block he uses for bridges/pillars
+  cache-chunks: 4096            # Chunk-cache size for the planner's 2-bit block status
+  cache-to-disk: false          # (planned) persist the chunk cache between restarts
+  repath-after-stuck-ticks: 60  # Stuck ticks before he swaps strategy / repaths
+  teleport-last-resort-range: 32  # Teleport only within this range, as a last resort
+
 # ========== NATURAL LANGUAGE CONFIGURATION ==========
 # ========== PROGRESSION ==========
 # Jarvis earns his kit. Work done for a player raises that player's service

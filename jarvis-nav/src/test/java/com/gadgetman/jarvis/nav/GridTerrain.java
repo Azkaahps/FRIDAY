@@ -3,7 +3,9 @@ package com.gadgetman.jarvis.nav;
 import com.gadgetman.jarvis.core.world.BlockPos;
 
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Map;
+import java.util.Set;
 
 /** A test world: a map of cells, everything else air. */
 final class GridTerrain implements Terrain {
@@ -11,6 +13,8 @@ final class GridTerrain implements Terrain {
     enum Cell { AIR, STONE, WATER, LADDER, DOOR, LAVA }
 
     private final Map<BlockPos, Cell> cells = new HashMap<>();
+    private final Set<BlockPos> breakable = new HashSet<>();
+    private final Map<BlockPos, Double> costs = new HashMap<>();
     private final int minY;
     private final int maxY;
 
@@ -41,6 +45,13 @@ final class GridTerrain implements Terrain {
         return new GridTerrain().fill(-half, 0, -half, half, 0, half, Cell.STONE);
     }
 
+    /** Mark a solid cell mineable through, with its mining cost. */
+    GridTerrain breakable(int x, int y, int z, double cost) {
+        breakable.add(new BlockPos(x, y, z));
+        costs.put(new BlockPos(x, y, z), cost);
+        return this;
+    }
+
     Cell at(BlockPos pos) {
         return cells.getOrDefault(pos, Cell.AIR);
     }
@@ -54,6 +65,8 @@ final class GridTerrain implements Terrain {
     @Override public boolean isClimbable(BlockPos pos) { return at(pos) == Cell.LADDER; }
     @Override public boolean isDoor(BlockPos pos) { return at(pos) == Cell.DOOR; }
     @Override public boolean isHazard(BlockPos pos) { return at(pos) == Cell.LAVA; }
+    @Override public boolean isBreakable(BlockPos pos) { return breakable.contains(pos); }
+    @Override public double breakCost(BlockPos pos) { return costs.getOrDefault(pos, 1.0); }
     @Override public int minY() { return minY; }
     @Override public int maxY() { return maxY; }
 }

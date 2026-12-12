@@ -99,10 +99,29 @@ public final class PathFollower {
         float forward = 1f;
         boolean jump = false;
         boolean sneak = false;
+        boolean useDoor = false;
+        boolean breakBlock = false;
+        boolean placeBlock = false;
 
         switch (step.via()) {
             case STEP_UP -> jump = onGround && flat < settings.jumpWithin();
             case JUMP_GAP -> jump = onGround && flat < settings.jumpWithin() + 0.7;
+            case PARKOUR -> {
+                // A longer sprint-jump: hold jump early and keep the speed.
+                jump = onGround && flat < settings.jumpWithin() + 1.4;
+            }
+            case BREAK -> {
+                // Walk into the wall; the driver breaks the block when close.
+                forward = 1f;
+                breakBlock = flat < 1.8;
+                if (breakBlock) forward = 0.6f;
+            }
+            case BRIDGE -> {
+                // Walk onto the gap; the driver places the block below when close.
+                forward = 1f;
+                placeBlock = flat < 1.4 && !onGround;
+                if (placeBlock) forward = 0.4f;
+            }
             case CLIMB_UP -> {
                 // Push into the ladder and hold jump: that is how a player climbs.
                 jump = true;
@@ -120,16 +139,16 @@ public final class PathFollower {
                     pitch = dy > 0.5 ? -45 : dy < -0.5 ? 45 : 0;
                 }
             }
-            case DROP -> sneak = false;            // a planned drop is a safe one
+            case FALL, DROP -> sneak = false;      // a planned fall is a safe one
             default -> {
                 if (inWater && dy > -0.3) jump = true;   // keep his head up crossing a puddle
             }
         }
 
-        boolean useDoor = step.via() == MoveType.DOOR && flat < 1.6;
-        boolean sprint = !inWater && !jump && straightRunAhead(3);
+        useDoor = step.via() == MoveType.DOOR && flat < 1.6;
+        boolean sprint = !inWater && !jump && !breakBlock && !placeBlock && straightRunAhead(3);
 
-        return new Controls(yaw, pitch, forward, 0f, jump, sneak, sprint, useDoor);
+        return new Controls(yaw, pitch, forward, 0f, jump, sneak, sprint, useDoor, breakBlock, placeBlock);
     }
 
     private void advance() {

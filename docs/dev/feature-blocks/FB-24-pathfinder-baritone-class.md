@@ -1,6 +1,6 @@
 # FB-24 — Pathfinding kelas Baritone (planner kita, Citizens yang jalan)
 
-**Lane H (baru) · Size L · Branch `fb/24-pathfinder`**
+**Lane H (baru) · Size L · Branch `fb/24-pathfinder` · Status: done (2026-12-12)**
 
 ## Goal
 

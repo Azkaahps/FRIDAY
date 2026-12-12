@@ -28,15 +28,57 @@ import java.util.Set;
  */
 public final class AStar {
 
-    /** Tuning. The defaults suit a player-sized body. */
+    /**
+     * Tuning. The defaults suit a player-sized body.
+     *
+     * @param abilities the Baritone-class moves (FB-24): break-through,
+     *                  parkour, bridging, and the safe fall height
+     */
     public record Options(int nodeBudget, int maxDrop, int maxDropIntoWater, boolean allowSwim,
-                          boolean allowJumpGap, boolean allowDoors) {
+                          boolean allowJumpGap, boolean allowDoors, Abilities abilities) {
+
+        /** The extra moves (FB-24) and their limits. */
+        public record Abilities(boolean breakThrough, boolean goodTool, boolean parkour,
+                                boolean bridge, int maxFall, double breakCostMul) {
+
+            public static Abilities defaults() {
+                return new Abilities(false, false, true, true, 3, 0.35);
+            }
+
+            public Abilities withBreak(boolean on, boolean tool) {
+                return new Abilities(on, tool, parkour, bridge, maxFall, breakCostMul);
+            }
+
+            public Abilities withParkour(boolean on) {
+                return new Abilities(breakThrough, goodTool, on, bridge, maxFall, breakCostMul);
+            }
+
+            public Abilities withBridge(boolean on) {
+                return new Abilities(breakThrough, goodTool, parkour, on, maxFall, breakCostMul);
+            }
+
+            public Abilities withMaxFall(int fall) {
+                return new Abilities(breakThrough, goodTool, parkour, bridge, fall, breakCostMul);
+            }
+        }
+
+        /** The pre-FB-24 shape; new abilities use their defaults. */
+        public Options(int nodeBudget, int maxDrop, int maxDropIntoWater, boolean allowSwim,
+                       boolean allowJumpGap, boolean allowDoors) {
+            this(nodeBudget, maxDrop, maxDropIntoWater, allowSwim, allowJumpGap, allowDoors,
+                    Abilities.defaults());
+        }
+
         public static Options defaults() {
-            return new Options(4000, 3, 12, true, true, true);
+            return new Options(4000, 3, 12, true, true, true, Abilities.defaults());
         }
 
         public Options withBudget(int budget) {
-            return new Options(budget, maxDrop, maxDropIntoWater, allowSwim, allowJumpGap, allowDoors);
+            return new Options(budget, maxDrop, maxDropIntoWater, allowSwim, allowJumpGap, allowDoors, abilities);
+        }
+
+        public Options withAbilities(Abilities a) {
+            return new Options(nodeBudget, maxDrop, maxDropIntoWater, allowSwim, allowJumpGap, allowDoors, a);
         }
     }
 
@@ -52,6 +94,9 @@ public final class AStar {
     private static final double COST_CLIMB = 1.5;
     private static final double COST_DOOR = 2.0;
     private static final double COST_EDGE = 0.4;
+    private static final double COST_BREAK_BASE = 4.0;   // FB-24: plus the block's breakCost
+    private static final double COST_PARKOUR = 5.0;      // FB-24: a 2-3 block sprint-jump
+    private static final double COST_BRIDGE = 4.0;       // FB-24: place a block to cross
 
     private final Terrain terrain;
     private final Options options;
@@ -231,6 +276,53 @@ public final class AStar {
                     }
                 }
             }
+
+            // FB-24: parkour — a 2-3 block sprint-jump over a real gap with run-up room.
+            if (options.abilities().parkour() && !inWater && !onLadder) {
+                for (int d = 3; d <= 4; d++) {
+                    BlockPos beyond = n.offset(f.dx() * d, 0, f.dz() * d);
+                    boolean gap = true;
+                    for (int step = 1; step < d && gap; step++) {
+                        BlockPos cell = n.offset(f.dx() * step, 0, f.dz() * step);
+                        // Every cell between must be empty over open air: a hole,
+                        // never a wall, lava, water or a floor he could just walk on.
+                        if (terrain.isSolid(cell) || terrain.isLiquid(cell) || terrain.isHazard(cell)
+                                || terrain.isSolid(cell.below())) gap = false;
+                    }
+                    if (!gap) continue;
+                    if (standable(beyond) && terrain.isSolid(beyond.below())
+                            && roomy(n.offset(0, 2, 0)) && roomy(beyond.offset(0, 2, 0))) {
+                        out.add(new Move(beyond, MoveType.PARKOUR, COST_PARKOUR));
+                        break;   // the nearest parkour landing is enough
+                    }
+                }
+            }
+
+            // FB-24: break through a thin wall — walk into the mined-out cell.
+            if (options.abilities().breakThrough() && terrain.isSolid(t)
+                    && terrain.isBreakable(t) && terrain.isSolid(t.below())
+                    && !terrain.isHazard(t)) {
+                // A one-block wall needs one BREAK; a two-block wall needs the
+                // column above it too, priced in, and is only possible when both
+                // blocks are mineable. Anything taller has no opening.
+                boolean column = terrain.isSolid(t.above()) || terrain.isSolid(t.above().above());
+                if (column && !(terrain.isBreakable(t.above()) && terrain.isPassable(t.above().above()))) {
+                    // no opening through a taller wall
+                } else {
+                    double tool = options.abilities().goodTool() ? options.abilities().breakCostMul() : 1.0;
+                    double cost = COST_BREAK_BASE + terrain.breakCost(t) * tool;
+                    if (terrain.isBreakable(t.above()) && terrain.isSolid(t.above())) {
+                        cost += COST_BREAK_BASE + terrain.breakCost(t.above()) * tool;
+                    }
+                    out.add(new Move(t, MoveType.BREAK, cost));
+                }
+            }
+
+            // FB-24: bridge — place a block under the far side and walk across a hole.
+            if (options.abilities().bridge() && !inWater && !onLadder
+                    && occupiable(t) && !terrain.isSolid(t.below()) && !terrain.isHazard(t.below())) {
+                out.add(new Move(t, MoveType.BRIDGE, COST_BRIDGE));
+            }
         }
 
         // Up and down a ladder
@@ -270,8 +362,8 @@ public final class AStar {
             boolean water = terrain.isLiquid(cell);
             if (terrain.isSolid(cell.below()) || water) {
                 if (!standable(cell)) return null;
-                if (!water && d > options.maxDrop()) return null;
-                return new Move(cell, water ? MoveType.SWIM : MoveType.DROP,
+                if (!water && d > Math.min(options.maxDrop(), options.abilities().maxFall())) return null;
+                return new Move(cell, water ? MoveType.SWIM : MoveType.FALL,
                         COST_DROP_BASE + COST_DROP_PER_BLOCK * d + (water ? COST_SWIM : 0));
             }
         }

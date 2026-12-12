@@ -109,6 +109,12 @@ Supports multiple AI backends with **tiered, Ollama-first routing** (new in 0.3.
   and a yes/no gate. Placed blocks come out of Jarvis's bags; broken blocks go
   into them. Everything lands in `/jarvis undo`. `ai.break-through` gates only
   what the movement planner may break on its own, never explicit orders.
+- **Baritone-class pathfinding (FB-24):** the planner in `jarvis-nav` gains
+  BREAK (tool-aware, whitelisted), PARKOUR (2-3 block sprint-jumps), FALL
+  (safe planned drops) and BRIDGE (places a block under his feet), plus a
+  chunk cache, segment chaining for long trips, and a repath-then-teleport
+  watchdog. `pathing.engine: planner` makes Citizens walk the planner's path
+  instead of its own A*; `citizens` keeps the old behaviour.
 
 ### Lamplighter (new in 0.8.3)
 `/jarvis light [radius] [type] [spacing]` — Jarvis lights an area against mob
