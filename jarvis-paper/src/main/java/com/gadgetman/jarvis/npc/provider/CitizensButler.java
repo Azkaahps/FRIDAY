@@ -197,6 +197,15 @@ public final class CitizensButler implements Butler {
         if (npc == null) return;
         boolean useAsync = plugin.getConfig().getBoolean("mining.use-async-pathfinder", true);
         double navRange = plugin.getConfig().getDouble("mining.navigator-range", 64.0);
+        // FB-20: when the deposit distance cap is raised (or made unlimited),
+        // the navigator must be able to plan at least that far, or a deposit
+        // run stops mid-path and the watchdog takes over (teleports).
+        double depositRange = plugin.getConfig().getDouble("chest.max-deposit-distance", 64.0);
+        if (depositRange <= 0) {
+            navRange = Math.max(navRange, 3_000_000);   // effectively unlimited (world border scale)
+        } else {
+            navRange = Math.max(navRange, depositRange);
+        }
 
         NavigatorParameters params = npc.getNavigator().getDefaultParameters();
         params.useNewPathfinder(true);            // Citizens A*

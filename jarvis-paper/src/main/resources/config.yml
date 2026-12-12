@@ -467,6 +467,12 @@ mining:
     place-torches: true          # Light the mine as he digs
     torch-interval: 8            # Torch every N blocks
 
+# ========== CHEST & DEPOSIT (FB-20) ==========
+chest:
+  max-deposit-distance: 64      # How far he'll walk to the deposit chest; 0 = unlimited
+  require-loaded-chunk: true    # Refuse to start when the chest's chunk isn't loaded (no teleport)
+  teleport-nudge-max-range: 32  # Stuck-nudge teleport only within this distance; farther = report only
+
 # ========== NATURAL LANGUAGE CONFIGURATION ==========
 # ========== PROGRESSION ==========
 # Jarvis earns his kit. Work done for a player raises that player's service

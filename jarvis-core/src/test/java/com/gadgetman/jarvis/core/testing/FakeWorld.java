@@ -48,6 +48,8 @@ public final class FakeWorld implements World {
     public Vec3 spawn = new Vec3(0.5, 64, 0.5);
     public int defaultSkyLight = 15;
     public int defaultBlockLight = 0;
+    /** When false every chunk reads as unloaded (chunk-guard tests, FB-20). */
+    public boolean allChunksLoaded = true;
 
     private static final Set<String> NON_SOLID = Set.of(
             Ids.AIR, Ids.CAVE_AIR, Ids.VOID_AIR, Ids.WATER, Ids.LAVA, Ids.TORCH, Ids.WALL_TORCH,
@@ -128,7 +130,7 @@ public final class FakeWorld implements World {
     @Override public boolean isThundering() { return thundering; }
     @Override public int minY() { return -64; }
     @Override public int maxY() { return 319; }
-    @Override public boolean isChunkLoaded(int chunkX, int chunkZ) { return true; }
+    @Override public boolean isChunkLoaded(int chunkX, int chunkZ) { return allChunksLoaded; }
     @Override public Vec3 spawn() { return spawn; }
 
     @Override
