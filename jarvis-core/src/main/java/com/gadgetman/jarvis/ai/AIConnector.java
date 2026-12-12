@@ -821,11 +821,23 @@ public class AIConnector {
                 "  patrol - walk the saved patrol circuit as a guard\n" +
                 "  light - place lights on a grid to spawn-proof the area, params: {radius (optional, blocks), type (optional): torch|end_rod|lantern, spacing (optional, blocks)}\n" +
                 "  clearloot - drop all collected items\n" +
-                "  build - build a structure, params: {description: string}\n" +
-                "  undo - take down the last thing Jarvis built or pasted and put back what was there.\n" +
-                "         Use for \"undo that\", \"put it back\", \"wrong place, take it down\".\n" +
-                "  redo - put back up what the last undo took down\n\n" +
-                "WORLD ACTIONS (directly affect the game world):\n" +
+"  build - build a structure, params: {description: string}\n" +
+"  undo - take down the last thing Jarvis built or pasted and put back what was there.\n" +
+"         Use for \"undo that\", \"put it back\", \"wrong place, take it down\".\n" +
+"  redo - put back up what the last undo took down\n" +
+"  BLOCK OPS (FB-23) - exact manual block edits, coordinates in the player's world.\n" +
+"         These always show a ghost preview and ask yes/no before touching anything.\n" +
+"  place_block - place one block, params: {x, y, z, block: minecraft:xxx}\n" +
+"         Use for \"put a torch at 100 64 200\", \"place 5 stone at 10 64 20\" (one order per block).\n" +
+"  break_block - break one block, params: {x, y, z}\n" +
+"         Use for \"break the block at 100 64 200\", \"mine out the block at ...\".\n" +
+"  fill_area - fill a box, params: {x, y, z, x2, y2, z2, block: minecraft:xxx}\n" +
+"         Use for \"fill the area 10 64 20 to 15 64 25 with stone\".\n" +
+"  clear_area - break everything in a box, params: {x, y, z, x2, y2, z2}\n" +
+"         Use for \"clear this area\", \"dig out 10 64 20 to 15 64 25\".\n" +
+"  replace_area - swap one block for another in a box, params: {x, y, z, x2, y2, z2, from, to}\n" +
+"         Use for \"replace all stone with planks in that area\".\n\n" +
+"WORLD ACTIONS (directly affect the game world):\n" +
                 "  give_item - give items to player, params: {player, item (minecraft:xxx), amount}\n" +
                 "  enchant - enchant held item, params: {player, enchantment, level}\n" +
                 "  potion_effect - apply effect, params: {player, effect, duration_seconds, amplifier}\n" +

@@ -104,6 +104,11 @@ Supports multiple AI backends with **tiered, Ollama-first routing** (new in 0.3.
   `box`/`box+shell`/`shell`), a collision report, and red translucent ghosts on
   every block the paste would overwrite. Slide / rotate / flip / drag-to-me
   before confirming; `yes`/`no`, `/jarvis confirm`/`cancel`, or the buttons.
+- **Manual block ops (FB-23):** "jarvis, taruh 5 batu di 100 64 200" or
+  `/jarvis place|break|fill|clear` — exact coordinates, a ghost-block preview,
+  and a yes/no gate. Placed blocks come out of Jarvis's bags; broken blocks go
+  into them. Everything lands in `/jarvis undo`. `ai.break-through` gates only
+  what the movement planner may break on its own, never explicit orders.
 
 ### Lamplighter (new in 0.8.3)
 `/jarvis light [radius] [type] [spacing]` — Jarvis lights an area against mob

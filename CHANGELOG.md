@@ -1,5 +1,27 @@
 # Jarvis Changelog
 
+## FRIDAY fork — FB-23 (2026-12-12) — Aksi blok manual + hologram blok
+
+- **Exact block ops from chat or command.** New `npc.BlockOpsService`: the AI
+  model learns `place_block`, `break_block`, `fill_area`, `clear_area`,
+  `replace_area` (with coordinates), and `/jarvis place|break|fill|clear`
+  mirrors them. Every op runs through `BuildPolicy` (blocked blocks, size,
+  distance, height), caps at `block-ops.max-blocks`, and records into
+  `/jarvis undo`.
+- **Ghost preview + yes/no.** Ops show glowing BlockDisplay ghosts
+  (`World.ghostBlocks` from FB-21; ≤ `max-ghost-blocks`, above that a line
+  outline) and wait for Confirm/Cancel or chat yes/no before touching the
+  world.
+- **Blocks come from his bags.** Place ops consume `block-ops.source:
+  jarvis-inventory` (conjure only for ops, via config); a shortfall cancels
+  with "I'm short N stone, sir." Break drops go into his inventory through
+  the normal pickup path.
+- **`ai.break-through` gate.** New `ai/BreakThroughPolicy` decides when the
+  movement planner may break a block on its own (whitelist + config); an
+  explicit break order is always allowed. FB-24's BREAK move will consume it.
+- Tests: `BlockOpsTest` (5) + `BreakThroughTest` (3). Suite 444 → 452, all
+  green.
+
 ## FRIDAY fork — FB-21 (2026-12-12) — Preview paste schematic
 
 - **A paste is never placed blind.** `/jarvis schematic paste <name>` now runs

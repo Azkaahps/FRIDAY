@@ -180,6 +180,8 @@ public final class JarvisCore {
         confirmations = new ConfirmationManager(config.getLong("confirmation-timeout-seconds", 30));
         building.setConfirmations(confirmations);   // FB-07: build previews wait on Confirm/Cancel
         schematics.setConfirmations(confirmations); // FB-21: paste previews wait on Confirm/Cancel
+        butlers.blockOps().setUndo(undo);           // FB-23: manual block ops record into undo
+        butlers.blockOps().setConfirmations(confirmations);
         requests = new PlayerRequestManager();
         duties = new DutyScheduler(platform);
         morningReport = new MorningReport(platform, butlers, requests, duties);

@@ -23,6 +23,7 @@ import com.gadgetman.jarvis.core.world.Item;
 import com.gadgetman.jarvis.core.world.Vec3;
 import com.gadgetman.jarvis.intent.IntentPipeline;
 import com.gadgetman.jarvis.memory.DatasetExporter;
+import com.gadgetman.jarvis.npc.BlockOpsService;
 import com.gadgetman.jarvis.npc.ButlerService;
 import com.gadgetman.jarvis.npc.portal.PortalLink;
 import com.gadgetman.jarvis.npc.portal.PortalScout;
@@ -88,6 +89,35 @@ public class CommandService implements CommandSink {
         } catch (NumberFormatException e) {
             return Optional.empty();
         }
+    }
+
+    /**
+     * Parse FB-23 block-op arguments into the parameters the BlockOpsService
+     * reads: place/break are {@code block x y z} (block optional for break);
+     * fill/clear are {@code block x1 y1 z1 x2 y2 z2} (block optional for clear).
+     * Null when the shape is wrong.
+     */
+    private static JSONObject blockOpParams(List<String> args) {
+        String sub = args.get(0).toLowerCase(Locale.ROOT);
+        JSONObject p = new JSONObject();
+        boolean withBlock = sub.equals("place") || sub.equals("fill");
+        boolean box = sub.equals("fill") || sub.equals("clear");
+        int i = 1;
+        if (withBlock) {
+            if (args.size() <= i) return null;
+            p.put("block", args.get(i++));
+        }
+        int needed = box ? 6 : 3;
+        if (args.size() < i + needed) return null;
+        p.put("x", Integer.parseInt(args.get(i)));
+        p.put("y", Integer.parseInt(args.get(i + 1)));
+        p.put("z", Integer.parseInt(args.get(i + 2)));
+        if (box) {
+            p.put("x2", Integer.parseInt(args.get(i + 3)));
+            p.put("y2", Integer.parseInt(args.get(i + 4)));
+            p.put("z2", Integer.parseInt(args.get(i + 5)));
+        }
+        return p;
     }
 
     // ==================== ENTRY ====================
@@ -289,6 +319,22 @@ public class CommandService implements CommandSink {
                     depth = d.get();
                 }
                 npc.digDown(player, depth);
+            }
+            // FB-23: manual block ops, exact coordinates, ghost preview + yes/no.
+            case "place", "break", "fill", "clear" -> {
+                JSONObject params = blockOpParams(args);
+                if (params == null) {
+                    player.message(Colors.RED + "Usage: /jarvis place <block> <x> <y> <z>  |  /jarvis break <x> <y> <z>  |"
+                            + "  /jarvis fill <block> <x1> <y1> <z1> <x2> <y2> <z2>  |  /jarvis clear <x1> <y1> <z1> <x2> <y2> <z2>");
+                    return;
+                }
+                String action = switch (args.get(0).toLowerCase(Locale.ROOT)) {
+                    case "place" -> "place_block";
+                    case "break" -> "break_block";
+                    case "fill" -> "fill_area";
+                    default -> "clear_area";
+                };
+                npc.blockOps().run(player, action, params);
             }
             case "mine" -> {
                 // "/jarvis mine here" -> branch mine at current spot
@@ -1328,6 +1374,12 @@ public class CommandService implements CommandSink {
             }
             return;
         }
+        if (BlockOpsService.CONFIRM_ACTION.equals(actionType)) {   // FB-23: a manual block op
+            if (core.butlers() != null && !core.butlers().blockOps().confirm(player)) {
+                player.message(Colors.YELLOW + "Jarvis: That order has gone, sir. Ask again.");
+            }
+            return;
+        }
         // Checked again here: permissions can change while a prompt waits.
         if (!ActionPermissions.allowed(player, actionType)) {
             player.message(Colors.YELLOW + ActionPermissions.refusal(actionType));
@@ -1386,6 +1438,7 @@ public class CommandService implements CommandSink {
         ConfirmationManager cm = core.confirmations();
         if (core.building() != null && core.building().cancelPending(player)) return;   // FB-07
         if (core.schematics() != null && core.schematics().cancelPaste(player)) return; // FB-21
+        if (core.butlers() != null && core.butlers().blockOps().cancel(player)) return; // FB-23
         if (!cm.hasPending(player.id())) {
             player.message(Colors.YELLOW + "Jarvis: Nothing to cancel.");
             return;

@@ -371,11 +371,13 @@ public class IntentPipeline {
         if (YES.matcher(utterance).matches()) {
             if (core.building() != null && core.building().hasPending(player)) return core.building().confirmPending(player);
             if (core.schematics() != null && core.schematics().hasPendingPaste(player)) return core.schematics().confirmPaste(player);
+            if (core.butlers() != null && core.butlers().blockOps().hasPending(player)) return core.butlers().blockOps().confirm(player);
             return false;
         }
         if (NO.matcher(utterance).matches()) {
             if (core.building() != null && core.building().hasPending(player)) return core.building().cancelPending(player);
             if (core.schematics() != null && core.schematics().hasPendingPaste(player)) return core.schematics().cancelPaste(player);
+            if (core.butlers() != null && core.butlers().blockOps().hasPending(player)) return core.butlers().blockOps().cancel(player);
             return false;
         }
         return false;
@@ -783,6 +785,9 @@ public class IntentPipeline {
             }
             case "stop"                    -> npc.stop(player);
             case "loot", "inventory"       -> npc.openInventory(player);
+            // FB-23: manual block ops — exact coordinates, ghost preview, yes/no.
+            case "place_block", "break_block", "fill_area", "clear_area", "replace_area" ->
+                    npc.blockOps().run(player, actionType, parameters);
             case "build" -> {
                 String desc = (parameters != null) ? parameters.optString("description", "") : "";
                 if (desc.isEmpty()) {
