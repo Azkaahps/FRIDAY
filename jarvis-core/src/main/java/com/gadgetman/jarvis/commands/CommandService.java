@@ -809,6 +809,14 @@ public class CommandService implements CommandSink {
             }
 
             case "rotate" -> {
+                // FB-21: a bare /jarvis schematic rotate rotates the pending
+                // paste preview; with a name+degrees it edits the saved file.
+                if (args.size() == 2) {
+                    if (!schematics.adjustPaste(player, "rotate")) {
+                        player.message(Colors.RED + "Jarvis: No paste preview is waiting, sir.");
+                    }
+                    return;
+                }
                 if (args.size() < 4) {
                     player.message(Colors.RED + "Usage: /jarvis schematic rotate <name> <degrees>");
                     player.message(Colors.GRAY + "Example: /jarvis schematic rotate castle 90");
@@ -819,6 +827,29 @@ public class CommandService implements CommandSink {
                     player.message(Colors.RED + "Invalid rotation. Use: 90, 180, or 270");
                 } else {
                     core.rotatedPaste(player, args.get(2), degrees.get());
+                }
+            }
+
+            // FB-21: preview transforms — slide, flip, drag-to-me.
+            case "move", "flip", "take" -> {
+                String kind = args.get(1).toLowerCase(Locale.ROOT);
+                if (kind.equals("move") && args.size() >= 3) {
+                    String dir = args.get(2).toLowerCase(Locale.ROOT);
+                    if (!schematics.adjustPaste(player, dir)) {
+                        player.message(Colors.RED + "Jarvis: No paste preview is waiting, sir.");
+                    }
+                    return;
+                }
+                if (kind.equals("flip") && args.size() >= 3) {
+                    String axis = args.get(2).toLowerCase(Locale.ROOT);
+                    String flipKind = axis.equals("z") ? "flipz" : "flipx";
+                    if (!schematics.adjustPaste(player, flipKind)) {
+                        player.message(Colors.RED + "Jarvis: No paste preview is waiting, sir.");
+                    }
+                    return;
+                }
+                if (kind.equals("take") && !schematics.adjustPaste(player, "take")) {
+                    player.message(Colors.RED + "Jarvis: No paste preview is waiting, sir.");
                 }
             }
 
@@ -852,7 +883,7 @@ public class CommandService implements CommandSink {
 
             default -> {
                 player.message(Colors.RED + "Unknown schematic command.");
-                player.message(Colors.GRAY + "Use: list, paste, save, rotate, scan, convert, convertall");
+                player.message(Colors.GRAY + "Use: list, paste, save, rotate, move, flip, take, scan, convert, convertall");
             }
         }
     }
@@ -1291,6 +1322,12 @@ public class CommandService implements CommandSink {
             }
             return;
         }
+        if (SchematicLibrary.PASTE_CONFIRM_ACTION.equals(actionType)) {   // FB-21: a previewed paste
+            if (core.schematics() != null && !core.schematics().confirmPaste(player)) {
+                player.message(Colors.YELLOW + "Jarvis: That paste has gone, sir. Ask again.");
+            }
+            return;
+        }
         // Checked again here: permissions can change while a prompt waits.
         if (!ActionPermissions.allowed(player, actionType)) {
             player.message(Colors.YELLOW + ActionPermissions.refusal(actionType));
@@ -1348,6 +1385,7 @@ public class CommandService implements CommandSink {
     private void handleCancel(Owner player) {
         ConfirmationManager cm = core.confirmations();
         if (core.building() != null && core.building().cancelPending(player)) return;   // FB-07
+        if (core.schematics() != null && core.schematics().cancelPaste(player)) return; // FB-21
         if (!cm.hasPending(player.id())) {
             player.message(Colors.YELLOW + "Jarvis: Nothing to cancel.");
             return;

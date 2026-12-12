@@ -41,6 +41,11 @@ public final class FakeWorld implements World {
     public final List<String> sounds = new ArrayList<>();
     public final List<String> particles = new ArrayList<>();
     public final List<BlockPos> brokenNaturally = new ArrayList<>();
+    /** Dust particles drawn (FB-21): "x,y,z rgb size". */
+    public final List<String> dustParticles = new ArrayList<>();
+    /** Ghost displays shown, in order (FB-21); removed via {@link #ghostsRemoved}. */
+    public final List<BlockPos> ghostsShown = new ArrayList<>();
+    public final List<BlockPos> ghostsRemoved = new ArrayList<>();
     public long time = 1000;
     public long fullTime = 1000;
     public boolean raining = false;
@@ -131,6 +136,44 @@ public final class FakeWorld implements World {
     @Override public int minY() { return -64; }
     @Override public int maxY() { return 319; }
     @Override public boolean isChunkLoaded(int chunkX, int chunkZ) { return allChunksLoaded; }
+
+    @Override
+    public void particleDust(Vec3 at, int rgb, float size) {
+        dustParticles.add((int) at.x() + "," + (int) at.y() + "," + (int) at.z() + " " + rgb + " " + size);
+    }
+
+    @Override
+    public List<Entity> ghostBlocks(List<BlockPos> positions, boolean glowing, int teamColor) {
+        List<Entity> out = new ArrayList<>();
+        for (BlockPos p : positions) {
+            ghostsShown.add(p);
+            FakeEntity inner = new FakeEntity();
+            inner.typeId = "minecraft:block_display";
+            inner.kind = EntityKind.OTHER;
+            inner.pos = new Vec3(p.x() + 0.5, p.y() + 0.5, p.z() + 0.5);
+            out.add(new Entity() {
+                @Override public UUID id() { return inner.id(); }
+                @Override public String typeId() { return inner.typeId; }
+                @Override public EntityKind kind() { return inner.kind; }
+                @Override public boolean isAlive() { return inner.alive; }
+                @Override public boolean isCreeper() { return false; }
+                @Override public WorldId world() { return FakeWorld.this.id(); }
+                @Override public Vec3 pos() { return inner.pos; }
+                @Override public Vec3 eyePos() { return inner.pos; }
+                @Override public Vec3 velocity() { return inner.velocity; }
+                @Override public void setVelocity(Vec3 v) { inner.velocity = v; }
+                @Override public double health() { return inner.health; }
+                @Override public void damage(double amount) { inner.damage(amount); }
+                @Override public int fireTicks() { return inner.fireTicks; }
+                @Override public void setFireTicks(int ticks) { inner.fireTicks = ticks; }
+                @Override public boolean isTargeting(Owner owner) { return false; }
+                @Override public Optional<Item> asItem() { return Optional.empty(); }
+                @Override public void setItem(Item item) { }
+                @Override public void remove() { inner.remove(); ghostsRemoved.add(p); }
+            });
+        }
+        return out;
+    }
     @Override public Vec3 spawn() { return spawn; }
 
     @Override

@@ -481,6 +481,15 @@ chest:
   require-loaded-chunk: true    # Refuse to start when the chest's chunk isn't loaded (no teleport)
   teleport-nudge-max-range: 32  # Stuck-nudge teleport only within this distance; farther = report only
 
+# ========== PASTE PREVIEW (FB-21) ==========
+preview:
+  line-spacing: 2               # Outline particle every N blocks along an edge
+  line-color-rgb: 0x33CCFF      # Outline colour (dust particle)
+  collision-color-rgb: 0xFF3B30 # Collision ghosts colour (red by default)
+  mode: box                     # box | box+shell | shell
+  lifetime-seconds: 20          # How long a paste preview waits before it expires
+  max-collision-markers: 200    # Ghost blocks shown for collisions; above this, a count only
+
 # ========== NATURAL LANGUAGE CONFIGURATION ==========
 # ========== PROGRESSION ==========
 # Jarvis earns his kit. Work done for a player raises that player's service
