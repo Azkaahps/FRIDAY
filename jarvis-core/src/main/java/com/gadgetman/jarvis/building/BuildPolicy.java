@@ -52,7 +52,7 @@ public final class BuildPolicy {
     }
 
     /** "minecraft:oak_stairs[facing=north]" -> "oak_stairs". */
-    static String bareId(String spec) {
+    public static String bareId(String spec) {
         String s = spec == null ? "" : spec.trim().toLowerCase(Locale.ROOT);
         int bracket = s.indexOf('[');
         if (bracket >= 0) s = s.substring(0, bracket);

@@ -84,6 +84,10 @@
 | `/jarvis tutorial reset <player>` | Forget their welcome: the next join is a first join (console too) | `jarvis.tutorial.reset` |
 | `/jarvis memory` | What Jarvis remembers of you: his notes, recent events, your last lines | `jarvis.use` |
 | `/jarvis memory forget` | Wipe that memory (Confirm/Cancel first) | `jarvis.use` |
+| `/jarvis place <block> <x> <y> <z>` | Put one block (ghost preview + yes/no) (FB-23) | `jarvis.use` |
+| `/jarvis break <x> <y> <z>` | Break one block (ghost preview + yes/no) (FB-23) | `jarvis.use` |
+| `/jarvis fill <block> <x1> <y1> <z1> <x2> <y2> <z2>` | Fill a box (ghost preview + yes/no) (FB-23) | `jarvis.use` |
+| `/jarvis clear <x1> <y1> <z1> <x2> <y2> <z2>` | Break everything in a box (ghost preview + yes/no) (FB-23) | `jarvis.use` |
 | `/jarvis <anything>` | Natural language — Jarvis figures it out | `jarvis.use` |
 
 On Fabric and NeoForge there are no permission nodes: `jarvis.admin` means

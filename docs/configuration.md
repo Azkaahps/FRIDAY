@@ -41,6 +41,8 @@ ai:
   public-includes-thinking: true  # when public: streamed "thinking" lines broadcast too
   public-includes-errors: true    # when public: provider errors broadcast too
   public-reply-prefix: ""         # optional prefix on public replies
+  break-through: false            # may the movement planner break blocks (FB-23)
+  break-through-whitelist: []     # blocks he may break through; empty = defaults
 
 build:
   guardrails:               # checked on every AI build before anything is placed (0.18.0)
@@ -94,6 +96,13 @@ preview:                    # schematic paste preview (FB-21)
   mode: box                 # box | box+shell | shell
   lifetime-seconds: 20      # how long a paste preview waits before expiring
   max-collision-markers: 200 # ghost blocks for collisions; above this, count only
+
+block-ops:                  # manual block ops (FB-23)
+  max-blocks: 512           # cap for one place/break/fill/clear
+  confirm: true             # always ask yes/no after the ghost preview
+  max-ghost-blocks: 200     # ghost displays; above this, a line outline
+  ghost-glowing: true       # ghosts render translucent and see-through
+  source: jarvis-inventory  # jarvis-inventory | conjure (conjure requires jarvis.admin)
 
 natural-language:
   enabled: true

@@ -59,6 +59,8 @@ ai:
   public-includes-thinking: true  # when public: streamed "thinking" lines also broadcast
   public-includes-errors: true    # when public: provider errors also broadcast
   public-reply-prefix: ""         # optional prefix on public replies (e.g. "[Jarvis] ")
+  break-through: false            # may the movement planner break blocks to open a path (FB-23)
+  break-through-whitelist: []     # blocks he may break through; empty = defaults
 
   # Provider priority for auto mode (tried top-to-bottom)
   # Providers without API keys (except ollama) are skipped.
@@ -489,6 +491,14 @@ preview:
   mode: box                     # box | box+shell | shell
   lifetime-seconds: 20          # How long a paste preview waits before it expires
   max-collision-markers: 200    # Ghost blocks shown for collisions; above this, a count only
+
+# ========== BLOCK OPS (FB-23) ==========
+block-ops:
+  max-blocks: 512               # Cap for one manual place/break/fill/clear
+  confirm: true                 # Always ask yes/no after the ghost preview
+  max-ghost-blocks: 200         # Ghost displays; above this, a line outline instead
+  ghost-glowing: true           # Ghosts render translucent and see-through
+  source: jarvis-inventory      # jarvis-inventory | conjure (conjure requires jarvis.admin)
 
 # ========== NATURAL LANGUAGE CONFIGURATION ==========
 # ========== PROGRESSION ==========

@@ -36,7 +36,7 @@ Basis deploy fork ini = varian slim, bukan yang 86 MB.
 | FB-20 | Deposit tanpa batas jarak + chunk guard | D | XS | — | **done** (2026-12-12, 7 test) |
 | FB-21 | Preview paste schematic (garis + bentrok) | D | M | FB-20 | **done** (2026-12-12, 8 test) |
 | FB-22 | Visibilitas balasan AI per pemain | A | S | — | **done** (2026-12-12, 6 test) |
-| FB-23 | Aksi blok manual + hologram blok | D | M | FB-21 | spec |
+| FB-23 | Aksi blok manual + hologram blok | D | M | FB-21 | **done** (2026-12-12, 8 test) |
 | FB-24 | Pathfinding kelas Baritone | H (baru) | L | — | spec |
 
 Lane H adalah jalur baru (tidak ada di README upstream), jadi tidak bentrok dengan lane A–G.

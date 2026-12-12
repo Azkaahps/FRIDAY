@@ -1,6 +1,6 @@
 # FB-23 — Aksi blok manual + hologram blok
 
-**Lane D · Size M · Branch `fb/23-block-ops` · Depends FB-21**
+**Lane D · Size M · Branch `fb/23-block-ops` · Depends FB-21 · Status: done (2026-12-12)**
 
 ## Goal
 

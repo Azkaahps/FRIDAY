@@ -61,6 +61,7 @@ public class ButlerService implements ButlerHost {
     private ProgressionManager progression;
 
     private final DepositManager depositManager;
+    private final BlockOpsService blockOpsService;
     private final RecoveryService recoveryService;
     private final EscortService escortService;
 
@@ -83,6 +84,7 @@ public class ButlerService implements ButlerHost {
         this.breakSpeedModifier = Math.max(0.1, cfg.getDouble("mining.break-speed-modifier", 1.0));
 
         this.depositManager = new DepositManager(platform, this);
+        this.blockOpsService = new BlockOpsService(platform, this, null);
         this.recoveryService = new RecoveryService(this);
         this.escortService = new EscortService(this, depositManager);
 
@@ -129,6 +131,7 @@ public class ButlerService implements ButlerHost {
     @Override public Config config() { return platform.config(); }
     @Override public Butler butler(Owner owner) { return butlers.of(owner); }
     @Override public DepositManager deposits() { return depositManager; }
+    public BlockOpsService blockOps() { return blockOpsService; }
     public RecoveryService getRecoveryService() { return recoveryService; }
     public EscortService getEscortService() { return escortService; }
     public String backendName() { return butlers.name(); }
