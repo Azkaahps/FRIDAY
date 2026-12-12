@@ -37,6 +37,10 @@ ai:
     enabled: true
     min-interval-ms: 400    # floor between chat lines
     providers: [openai, claude, gemini, grok, ollama]
+  reply-visibility: private       # where chat replies go: private | public (FB-22)
+  public-includes-thinking: true  # when public: streamed "thinking" lines broadcast too
+  public-includes-errors: true    # when public: provider errors broadcast too
+  public-reply-prefix: ""         # optional prefix on public replies
 
 build:
   guardrails:               # checked on every AI build before anything is placed (0.18.0)

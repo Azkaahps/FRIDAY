@@ -7,6 +7,8 @@ import com.gadgetman.jarvis.ai.AiSettings;
 import com.gadgetman.jarvis.ai.CloudActivation;
 import com.gadgetman.jarvis.ai.InstallId;
 import com.gadgetman.jarvis.ai.ProviderProbe;
+import com.gadgetman.jarvis.intent.ReplySink;
+import com.gadgetman.jarvis.intent.ReplyVisibilityStore;
 import com.gadgetman.jarvis.building.BuildingAssistant;
 import com.gadgetman.jarvis.building.UndoService;
 import com.gadgetman.jarvis.commands.ActionExecutor;
@@ -112,6 +114,8 @@ public final class JarvisCore {
 
     private final List<Subscription> subscriptions = new ArrayList<>();
     private final List<Task> tasks = new ArrayList<>();
+    /** Where AI replies go (FB-22): per-player private/public visibility. */
+    private ReplySink replies;
 
     public JarvisCore(Platform platform, String version, Butlers butlerBackend, ActionExecutor actions) {
         this.platform = platform;
@@ -191,7 +195,8 @@ public final class JarvisCore {
 
         // The one road from an utterance to an action; chat, voice and the
         // command's fallback all use it.
-        intents = new IntentPipeline(this);
+        replies = new ReplySink(platform, new ReplyVisibilityStore(config, database), config);
+        intents = new IntentPipeline(this, replies);
         prompts = new Prompts(platform);
         aiSettings = new AiSettings(platform, ai);
         cloud = new CloudActivation(platform, aiSettings, installId, new CloudActivation.HttpApi());
@@ -387,6 +392,8 @@ public final class JarvisCore {
     public Remarks remarks() { return remarks; }
     public PortalScout portalScout() { return portalScout; }
     public IntentPipeline intents() { return intents; }
+    /** The AI-reply visibility sink (FB-22); null until start(). */
+    public ReplySink replies() { return replies; }
     /** Questions answered in chat, for menus that need a typed value. */
     public Prompts prompts() { return prompts; }
     /** The AI providers as an operator sets them up. */

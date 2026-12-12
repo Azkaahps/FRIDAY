@@ -297,10 +297,31 @@ public class IntentPipeline {
      */
     private final java.util.Set<String> warnedAliases = new java.util.HashSet<>();
 
-    public IntentPipeline(JarvisCore core) {
+    public IntentPipeline(JarvisCore core, ReplySink replies) {
         this.core = core;
         this.platform = core.platform();
         this.ai = core.ai();
+        this.replies = replies;
+    }
+
+    private final ReplySink replies;
+
+    /**
+     * The one route for an AI reply line (FB-22). Chat answers go through the
+     * visibility-aware {@link ReplySink}; voice and console keep their own
+     * responder (you don't broadcast what a voice line said in a voice room).
+     */
+    private void deliver(Owner player, String text, ReplySink.Kind kind,
+                         Source source, Responder sink) {
+        if (source == Source.CHAT) {
+            replies.deliver(player, text, kind);
+            return;
+        }
+        switch (kind) {
+            case ANSWER -> sink.speak(player, text);
+            case THINKING -> sink.speakPartial(player, text);
+            case ERROR, ACTION -> sink.feedback(player, text);
+        }
     }
 
     private Scheduler scheduler() {
@@ -463,7 +484,7 @@ public class IntentPipeline {
                 spoke.set(true);
                 scheduler().sync(() -> {
                     thinking.stop();
-                    sink.speakPartial(player, text);
+                    deliver(player, text, ReplySink.Kind.THINKING, source, sink);
                 });
             }
             @Override public void abandoned() {
@@ -516,7 +537,8 @@ public class IntentPipeline {
                 platform.log().warn("Model picked " + chosen + " with no message; asking the player.");
                 scheduler().sync(() -> {
                     thinking.stop();
-                    sink.feedback(player, Colors.GRAY + "Jarvis: What would you like me to announce, sir?");
+                    deliver(player, Colors.GRAY + "Jarvis: What would you like me to announce, sir?",
+                            ReplySink.Kind.ERROR, source, sink);
                 });
                 return;
             }
@@ -526,7 +548,8 @@ public class IntentPipeline {
                         + trim(message, 60) + "\".");
                 scheduler().sync(() -> {
                     thinking.stop();
-                    sink.feedback(player, Colors.GRAY + "Jarvis: I lost my train of thought there, sir. Ask me again?");
+                    deliver(player, Colors.GRAY + "Jarvis: I lost my train of thought there, sir. Ask me again?",
+                            ReplySink.Kind.ERROR, source, sink);
                 });
                 return;
             }
@@ -542,7 +565,7 @@ public class IntentPipeline {
             scheduler().sync(() -> {
                 thinking.stop();
                 // He already answered out loud; only the action part was unreadable.
-                if (!alreadySpoken) executeFallbackAction(player, message, sink);
+                if (!alreadySpoken) executeFallbackAction(player, message, source, sink);
             });
         }
     }
@@ -656,7 +679,8 @@ public class IntentPipeline {
         // sir" or recalled later as done. A streamed reply waits for this
         // check too (mayBeRefused).
         if (adminAction && !ActionPermissions.allowed(player, actionType)) {
-            sink.feedback(player, Colors.YELLOW + ActionPermissions.refusal(actionType));
+            deliver(player, Colors.YELLOW + ActionPermissions.refusal(actionType),
+                    ReplySink.Kind.ERROR, source, sink);
             return;
         }
 
@@ -666,7 +690,7 @@ public class IntentPipeline {
 
         // Always show Jarvis's witty response first
         if (!aiResponse.isEmpty() && !alreadySpoken && !bundle) {
-            sink.speak(player, aiResponse);
+            deliver(player, aiResponse, ReplySink.Kind.ANSWER, source, sink);
         }
 
         // Butler memory: remember this exchange (async — DB writes off-thread)
@@ -682,9 +706,10 @@ public class IntentPipeline {
         // Reduced (Ollama-only) mode: decline high-risk actions parsed by a small local model
         if (ai.isReducedMode() && RESTRICTED_IN_REDUCED_MODE.contains(actionType)
                 && !platform.config().getBoolean("ai.reduced-mode.allow-risky-actions", false)) {
-            sink.feedback(player, Colors.YELLOW
+            deliver(player, Colors.YELLOW
                     + "Jarvis: I'd rather not run " + actionType + " on local-model judgement alone, sir. "
-                    + "Use the slash command directly, or enable ai.reduced-mode.allow-risky-actions.");
+                    + "Use the slash command directly, or enable ai.reduced-mode.allow-risky-actions.",
+                    ReplySink.Kind.ERROR, source, sink);
             return;
         }
 
@@ -695,9 +720,10 @@ public class IntentPipeline {
             // The reply celebrates, so it waited for the bundle to run. A streamed
             // reply (ai.streaming) is out already; then the refusal just follows it.
             if (result.ran() && !aiResponse.isEmpty()) {
-                if (!alreadySpoken) sink.speak(player, aiResponse);
+                if (!alreadySpoken) deliver(player, aiResponse, ReplySink.Kind.ANSWER, source, sink);
             } else {
-                sink.feedback(player, (result.ran() ? Colors.GREEN : Colors.YELLOW) + "Jarvis: " + result.message());
+                deliver(player, (result.ran() ? Colors.GREEN : Colors.YELLOW) + "Jarvis: " + result.message(),
+                        ReplySink.Kind.ACTION, source, sink);
             }
             return;
         }
@@ -709,7 +735,8 @@ public class IntentPipeline {
             } else {
                 String result = executor.execute(actionType, parameters, player);
                 if (result != null) {
-                    sink.feedback(player, Colors.GREEN + "[Jarvis] " + result);
+                    deliver(player, Colors.GREEN + "[Jarvis] " + result,
+                            ReplySink.Kind.ACTION, source, sink);
                 }
             }
             return;
@@ -718,13 +745,13 @@ public class IntentPipeline {
         // Core NPC / existing actions. When a reply was already spoken above, the
         // action's own "order received" line (ButlerService.confirm) stays quiet,
         // so one order gets one answer.
-        Runnable order = () -> dispatchNpc(player, actionType, parameters, aiResponse, sink, npc);
+        Runnable order = () -> dispatchNpc(player, actionType, parameters, aiResponse, source, sink, npc);
         if (!aiResponse.isEmpty() && npc != null) npc.runAnswered(order);
         else order.run();
     }
 
     private void dispatchNpc(Owner player, String actionType, JSONObject parameters,
-                             String aiResponse, Responder sink, ButlerService npc) {
+                             String aiResponse, Source source, Responder sink, ButlerService npc) {
         switch (actionType.toLowerCase(Locale.ROOT)) {
             case "summon"                  -> npc.summon(player);
             case "dismiss"                 -> npc.dismiss(player);
@@ -752,10 +779,11 @@ public class IntentPipeline {
             case "build" -> {
                 String desc = (parameters != null) ? parameters.optString("description", "") : "";
                 if (desc.isEmpty()) {
-                    sink.feedback(player, Colors.RED + "Jarvis: What would you like me to build?");
+                    deliver(player, Colors.RED + "Jarvis: What would you like me to build?",
+                            ReplySink.Kind.ERROR, source, sink);
                     return;
                 }
-                startSchematicFirstBuild(player, desc, sink);
+                startSchematicFirstBuild(player, desc, source, sink);
             }
             case "report" -> {
                 if (core.morningReport() != null) core.morningReport().deliver(player, false);
@@ -784,7 +812,8 @@ public class IntentPipeline {
             }
             default -> {
                 if (aiResponse.isEmpty()) {
-                    sink.feedback(player, Colors.GRAY + "Jarvis: I'm not sure what you want me to do.");
+                    deliver(player, Colors.GRAY + "Jarvis: I'm not sure what you want me to do.",
+                            ReplySink.Kind.ERROR, source, sink);
                 }
             }
         }
@@ -802,7 +831,7 @@ public class IntentPipeline {
      * through to the AI pick, and it goes with the tags in hand rather than the
      * bare sentence.
      */
-    private void startSchematicFirstBuild(Owner player, String desc, Responder sink) {
+    private void startSchematicFirstBuild(Owner player, String desc, Source source, Responder sink) {
         scheduler().async(() -> {
             String pick = null;
             SchematicLibrary schematics = core.schematics();
@@ -844,14 +873,17 @@ public class IntentPipeline {
             final String chosen = pick;
             scheduler().sync(() -> {
                 if (chosen != null) {
-                    sink.speak(player, "The '" + chosen + "' schematic should serve nicely, sir.");
+                    deliver(player, "The '" + chosen + "' schematic should serve nicely, sir.",
+                            ReplySink.Kind.ANSWER, source, sink);
                     core.schematics().pasteSchematic(player, chosen);
                 } else if (ai.isReducedMode()) {
-                    sink.speak(player, "Nothing in the schematic library fits, sir, and freeform "
+                    deliver(player, "Nothing in the schematic library fits, sir, and freeform "
                             + "design is beyond the house systems in local-only mode. "
-                            + "Do add a schematic to the library.");
+                            + "Do add a schematic to the library.",
+                            ReplySink.Kind.ANSWER, source, sink);
                 } else if (core.building() != null) {
-                    sink.speak(player, "Nothing suitable in the library — improvising a design, sir.");
+                    deliver(player, "Nothing suitable in the library — improvising a design, sir.",
+                            ReplySink.Kind.ANSWER, source, sink);
                     core.building().startBuild(player, desc);
                 }
             });
@@ -881,7 +913,7 @@ public class IntentPipeline {
 
     /** Keyword fallback for when the AI is unreachable or returns nonsense. */
     public void executeFallbackAction(Owner player, String message) {
-        executeFallbackAction(player, message, CHAT_RESPONDER);
+        executeFallbackAction(player, message, Source.CHAT, CHAT_RESPONDER);
     }
 
     /**
@@ -892,7 +924,7 @@ public class IntentPipeline {
      * identical from the chair — a build order that fell in here simply never
      * happened, with no indication why.
      */
-    public void executeFallbackAction(Owner player, String message, Responder sink) {
+    public void executeFallbackAction(Owner player, String message, Source source, Responder sink) {
         ButlerService npc = core.butlers();
         // Before "back" and "come": "put it back" is an undo, not a recall.
         if (isUndo(message)) core.undo().undo(player, 1);
@@ -915,9 +947,10 @@ public class IntentPipeline {
         else {
             // Nothing matched, and the model call is what failed -- say so
             // rather than leaving the player wondering.
-            sink.feedback(player, Colors.YELLOW
+            deliver(player, Colors.YELLOW
                     + "Jarvis: I didn't catch that, sir — I heard \"" + trim(message, 60)
-                    + "\" but couldn't make an order of it.");
+                    + "\" but couldn't make an order of it.",
+                    ReplySink.Kind.ERROR, source, sink);
         }
     }
 }

@@ -1,5 +1,21 @@
 # Jarvis Changelog
 
+## Jeeves fork — FB-22 (2026-12-12) — Visibilitas balasan AI per pemain
+
+- **AI replies can be public.** New `intent.ReplySink` is the single place a
+  chat reply line is delivered. Per-player choice (`ai.reply-visibility`,
+  default `private`, flipped in `/jarvis > Settings`, persisted in SQLite
+  `reply_visibility`) decides between only-the-asker and everyone-online.
+- **Public format is Jarvis's own.** Public replies broadcast with a plain
+  `Jarvis: ` prefix, not the vanilla `[Server]` line. `ai.public-reply-prefix`
+  can add one (e.g. `[Jarvis] `).
+- **Kind gates.** Streamed "thinking" lines and provider errors follow
+  `ai.public-includes-thinking` / `ai.public-includes-errors` (default true).
+  Action results (the mechanical confirmation of an order) always go to the
+  requester, so a broadcast action's reply is never echoed twice.
+- Voice and console keep their own responder; only chat answers broadcast.
+- Tests: `ReplySinkTest` (6 cases). Suite 430 → 436, all green.
+
 ## Jeeves fork — FB-20 (2026-12-12) — Deposit tanpa batas jarak
 
 - **Deposit chest any distance away.** `DepositManager` no longer refuses a

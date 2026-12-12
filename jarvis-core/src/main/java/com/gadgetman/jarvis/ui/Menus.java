@@ -659,6 +659,15 @@ public class Menus {
                 Colors.GRAY + "Follow a whole vein once he finds it", Colors.DARK_GRAY + "Click to toggle"),
                 c -> { toggle("mining.enable-vein-mining", true); open(p, settings(p)); });
 
+        // FB-22: where Jarvis's AI replies go — private (only you) or public.
+        String replyMode = core.replies() != null ? core.replies().mode(p) : null;
+        boolean repliesPublic = "public".equals(replyMode);
+        m.put(13, item(repliesPublic ? Ids.ENDER_CHEST : Ids.BOOK,
+                Colors.WHITE + "AI replies: " + (repliesPublic ? "public" : "private"),
+                Colors.GRAY + "Everyone sees \"Jarvis: ...\" or only you",
+                Colors.DARK_GRAY + "Click to toggle"),
+                c -> { core.replies().toggle(p.id()); open(p, settings(p)); });
+
         m.put(31, back(), c -> open(p, main(p)));
         return m.build();
     }
