@@ -101,6 +101,26 @@ public interface World {
 
     void particle(Vec3 at, String particleId, int count, double spread);
 
+    /**
+     * A coloured dust particle, for preview outlines (FB-21). No-op where the
+     * platform has no coloured dust (stub adapters).
+     */
+    default void particleDust(Vec3 at, int rgb, float size) {
+    }
+
+    /**
+     * Show translucent glowing ghosts at the given blocks, as a build-preview
+     * collision marker (FB-21). Returns the spawned displays so the caller can
+     * {@link Entity#remove()} them later. No-op on stub adapters.
+     *
+     * @param glowing    outline visible through walls
+     * @param teamColor  rgb team colour for the glow (clamped to the nearest
+     *                   named colour where the platform only has 16)
+     */
+    default List<Entity> ghostBlocks(List<BlockPos> positions, boolean glowing, int teamColor) {
+        return List.of();
+    }
+
     /** An immutable copy of the loaded part of a region, safe to read from any thread. */
     BlockScan snapshot(BlockPos min, BlockPos max);
 }

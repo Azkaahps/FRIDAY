@@ -365,12 +365,19 @@ public class IntentPipeline {
     private static final java.util.regex.Pattern NO = java.util.regex.Pattern.compile(
             "(?i)^\\s*(no|n|nope|nah|cancel|don'?t|stop|never mind|nevermind)[.! ]*$");
 
-    /** True when the player answered a waiting build preview (FB-07). */
+    /** True when the player answered a waiting build preview (FB-07) or paste preview (FB-21). */
     private boolean answersBuildPreview(Owner player, String utterance) {
-        var building = core.building();
-        if (building == null || !building.hasPending(player) || utterance == null) return false;
-        if (YES.matcher(utterance).matches()) return building.confirmPending(player);
-        if (NO.matcher(utterance).matches()) return building.cancelPending(player);
+        if (utterance == null) return false;
+        if (YES.matcher(utterance).matches()) {
+            if (core.building() != null && core.building().hasPending(player)) return core.building().confirmPending(player);
+            if (core.schematics() != null && core.schematics().hasPendingPaste(player)) return core.schematics().confirmPaste(player);
+            return false;
+        }
+        if (NO.matcher(utterance).matches()) {
+            if (core.building() != null && core.building().hasPending(player)) return core.building().cancelPending(player);
+            if (core.schematics() != null && core.schematics().hasPendingPaste(player)) return core.schematics().cancelPaste(player);
+            return false;
+        }
         return false;
     }
 

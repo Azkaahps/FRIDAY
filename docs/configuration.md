@@ -87,6 +87,14 @@ chest:                      # deposit chest (FB-20)
   require-loaded-chunk: true # refuse to start when the chest's chunk isn't loaded
   teleport-nudge-max-range: 32 # stuck-nudge teleport only this close; farther = report only
 
+preview:                    # schematic paste preview (FB-21)
+  line-spacing: 2           # outline particle every N blocks along an edge
+  line-color-rgb: 0x33CCFF  # outline colour (dust particle)
+  collision-color-rgb: 0xFF3B30 # collision ghosts colour (red)
+  mode: box                 # box | box+shell | shell
+  lifetime-seconds: 20      # how long a paste preview waits before expiring
+  max-collision-markers: 200 # ghost blocks for collisions; above this, count only
+
 natural-language:
   enabled: true
   prefix: "jarvis"

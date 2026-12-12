@@ -1,5 +1,26 @@
 # Jarvis Changelog
 
+## FRIDAY fork — FB-21 (2026-12-12) — Preview paste schematic
+
+- **A paste is never placed blind.** `/jarvis schematic paste <name>` now runs
+  the paste through `BuildPolicy` (blocked blocks, max size/distance, height),
+  draws a Litematica-style outline (coloured dust particles, mode `box` /
+  `box+shell` / `shell`), reports collisions ("N dari M blok bentrok (%) · area
+  …"), marks colliding blocks with red translucent `BlockDisplay` ghosts, and
+  waits for Confirm — chat `yes`/`no`, `/jarvis confirm`/`cancel`, or the
+  buttons.
+- **Transform before Confirm.** Buttons and `/jarvis schematic move|rotate|
+  flip|take` slide, rotate 90° (around the box centre), mirror and drag-to-me
+  the pending paste; every change recomputes the outline and collisions from
+  the same base plan (`PreviewService` math, platform-free).
+- **World additions.** `World.particleDust` (coloured dust) and
+  `World.ghostBlocks` (glowing BlockDisplays, removed via `Entity.remove()`);
+  Paper implements both, stub adapters no-op.
+- Config: `preview.*` (line-spacing, colours, mode, lifetime,
+  max-collision-markers).
+- Tests: `PreviewServiceTest` (5) + `SchematicLibraryTest` paste-preview
+  coverage (3 new, 2 updated for the Confirm gate). Suite 436 → 444, all green.
+
 ## FRIDAY fork — FB-22 (2026-12-12) — Visibilitas balasan AI per pemain
 
 - **AI replies can be public.** New `intent.ReplySink` is the single place a

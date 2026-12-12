@@ -20,6 +20,7 @@ import java.util.Map;
 import java.util.zip.GZIPOutputStream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -93,6 +94,8 @@ class SchematicLibraryTest {
 
         f.core.schematics().pasteSchematic(p, "barn");
         f.tick(5);
+        f.core.schematics().confirmPaste(p);   // FB-21: paste waits for Confirm
+        f.tick(5);
         assertEquals(Ids.STONE_BRICKS, f.world.block(at).id());
         assertTrue(p.wasTold("/jarvis undo"), "the paste points at Jarvis's undo, not WorldEdit's");
         assertTrue(f.core.undo().historyOf(p).get(0).label().equals("schematic: barn"));
@@ -108,7 +111,7 @@ class SchematicLibraryTest {
     }
 
     @Test
-    @DisplayName("the native reader reads the file and pastes it where you stand")
+    @DisplayName("the native reader reads the file, shows a preview, and pastes it after Confirm")
     void pastesNatively() throws IOException {
         writeHut("hut");
         f.core.schematics().scanFolder();
@@ -117,11 +120,74 @@ class SchematicLibraryTest {
         f.tick(5);
 
         BlockPos at = p.pos.block();
+        assertEquals(0, f.world.count(Ids.STONE_BRICKS), "nothing is placed before Confirm (FB-21)");
+        assertTrue(f.core.schematics().hasPendingPaste(p));
+        assertTrue(p.wasTold("0 blok bentrok"), String.join("\n", p.plainMessages()));
+
+        f.core.schematics().confirmPaste(p);
+        f.tick(5);
+
         assertEquals(Ids.STONE_BRICKS, f.world.block(at).id());
         assertEquals(Ids.STONE_BRICKS, f.world.block(at.offset(1, 0, 0)).id());
         assertEquals(Ids.OAK_PLANKS, f.world.block(at.offset(0, 1, 0)).id());
         assertEquals(Ids.OAK_PLANKS, f.world.block(at.offset(1, 1, 0)).id());
         assertTrue(p.wasTold("Schematic Complete"), String.join("\n", p.plainMessages()));
+    }
+
+    @Test
+    @DisplayName("FB-21: a paste without Confirm never touches the world, and chat \"no\" drops it")
+    void pasteNoConfirmNoWorldChange() throws IOException {
+        writeHut("shed");
+        f.core.schematics().scanFolder();
+
+        f.core.schematics().pasteSchematic(p, "shed");
+        f.tick(5);
+        assertEquals(0, f.world.count(Ids.STONE_BRICKS));
+
+        f.core.intents().submit(p, "no", com.gadgetman.jarvis.intent.IntentPipeline.Source.CHAT);
+        assertFalse(f.core.schematics().hasPendingPaste(p));
+        assertEquals(0, f.world.count(Ids.STONE_BRICKS));
+        assertTrue(p.wasTold("Paste dropped"), String.join("\n", p.plainMessages()));
+    }
+
+    @Test
+    @DisplayName("FB-21: chat \"yes\" confirms the paste and the blocks land in UndoService")
+    void pasteConfirmedByChat() throws IOException {
+        writeHut("hut2");
+        f.core.schematics().scanFolder();
+
+        f.core.schematics().pasteSchematic(p, "hut2");
+        f.tick(5);
+        f.core.intents().submit(p, "yes", com.gadgetman.jarvis.intent.IntentPipeline.Source.CHAT);
+        f.tick(5);
+
+        assertEquals(2, f.world.count(Ids.STONE_BRICKS));
+        assertEquals(2, f.world.count(Ids.OAK_PLANKS));
+        assertEquals(1, f.core.undo().historySize(p));
+    }
+
+    @Test
+    @DisplayName("FB-21: collision markers are capped by preview.max-collision-markers, the count stays true")
+    void collisionMarkersCapped() throws IOException {
+        f.close();   // drop the default fixture before switching config
+        f = new Fixture(Fixture.DEFAULT_CONFIG + "preview:\n  max-collision-markers: 2\n");
+        p = f.summoned("alice");
+        writeHut("crowded");
+        f.core.schematics().scanFolder();
+
+        // The hut lands over 4 stone blocks -> every target collides.
+        BlockPos at = p.pos.block();
+        f.world.set(at, BlockState.of(Ids.STONE));
+        f.world.set(at.offset(1, 0, 0), BlockState.of(Ids.STONE));
+        f.world.set(at.offset(0, 1, 0), BlockState.of(Ids.STONE));
+        f.world.set(at.offset(1, 1, 0), BlockState.of(Ids.STONE));
+
+        f.core.schematics().pasteSchematic(p, "crowded");
+        f.tick(5);
+
+        assertTrue(p.wasTold("4 dari 4 blok bentrok"), String.join("\n", p.plainMessages()));
+        assertEquals(2, f.world.ghostsShown.size(), "only the configured marker cap is drawn");
+        assertTrue(f.world.ghostsShown.contains(at), "first collision marked");
     }
 
     @Test

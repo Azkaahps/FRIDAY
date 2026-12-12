@@ -1,6 +1,6 @@
 # FB-21 — Preview paste schematic: garis ala Litematica + laporan bentrok
 
-**Lane D · Size M · Branch `fb/21-schematic-preview` · Depends FB-20**
+**Lane D · Size M · Branch `fb/21-schematic-preview` · Depends FB-20 · Status: done (2026-12-12)**
 
 ## Goal
 

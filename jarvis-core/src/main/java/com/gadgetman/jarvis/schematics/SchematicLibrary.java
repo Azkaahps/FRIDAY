@@ -1,14 +1,21 @@
 package com.gadgetman.jarvis.schematics;
 
+import com.gadgetman.jarvis.ConfirmationManager;
+import com.gadgetman.jarvis.building.BuildPolicy;
+import com.gadgetman.jarvis.building.PreviewService;
 import com.gadgetman.jarvis.building.UndoService;
+import com.gadgetman.jarvis.core.platform.Entity;
 import com.gadgetman.jarvis.core.platform.Log;
 import com.gadgetman.jarvis.core.platform.Owner;
 import com.gadgetman.jarvis.core.platform.Platform;
+import com.gadgetman.jarvis.core.platform.Task;
 import com.gadgetman.jarvis.core.platform.World;
 import com.gadgetman.jarvis.core.text.Colors;
+import com.gadgetman.jarvis.core.text.RichLine;
 import com.gadgetman.jarvis.core.world.BlockPos;
 import com.gadgetman.jarvis.core.world.BlockState;
 import com.gadgetman.jarvis.core.world.Ids;
+import com.gadgetman.jarvis.core.world.Vec3;
 import com.gadgetman.jarvis.npc.ButlerService;
 
 import java.io.IOException;
@@ -22,6 +29,8 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -52,6 +61,13 @@ public class SchematicLibrary {
     private final LitematicConverter litematicConverter;
     private final SchemReader schemReader;
     private Accelerator accelerator;
+    private ConfirmationManager confirmations;
+
+    /** The confirmation action a waiting paste answers to (FB-21). */
+    public static final String PASTE_CONFIRM_ACTION = "schematic_paste";
+
+    /** Pastes waiting for Confirm: one per player (FB-21). */
+    private final Map<UUID, PendingPaste> pendingPastes = new ConcurrentHashMap<>();
 
     public SchematicLibrary(Platform platform, ButlerService butlers, UndoService undo) {
         this.platform = platform;
@@ -85,6 +101,75 @@ public class SchematicLibrary {
         } catch (IOException e) {
             log.warn("Could not create schematics folder: " + e.getMessage());
         }
+    }
+
+    // ==================== PASTE PREVIEW (FB-21) ====================
+
+    /** {@code preview} as read from config for one preview. */
+    record PreviewSettings(int lineSpacing, int lineColor, int collisionColor,
+                           String mode, int lifetimeSeconds, int maxCollisionMarkers) {
+
+        static PreviewSettings from(com.gadgetman.jarvis.core.platform.Config cfg) {
+            return new PreviewSettings(
+                    cfg.getInt("preview.line-spacing", 2),
+                    cfg.getInt("preview.line-color-rgb", 0x33CCFF),
+                    cfg.getInt("preview.collision-color-rgb", 0xFF3B30),
+                    cfg.getString("preview.mode", "box"),
+                    cfg.getInt("preview.lifetime-seconds", 20),
+                    cfg.getInt("preview.max-collision-markers", 200));
+        }
+    }
+
+    /** One planned block of a paste: where, and the resolved state. */
+    private static final class BlockPlace {
+        final BlockPos pos;
+        final BlockState state;
+
+        BlockPlace(BlockPos pos, BlockState state) {
+            this.pos = pos;
+            this.state = state;
+        }
+    }
+
+    /** A paste waiting for Confirm: base plan, live transform, and display handles. */
+    private static final class PendingPaste {
+        final Owner player;
+        final World world;
+        final String name;
+        final SchemReader.SchematicData data;
+        final List<BlockPlace> plan;
+        PreviewService.Transform transform;
+        Task outline;
+        List<Entity> ghosts = List.of();
+        List<BlockPos> collisions = List.of();
+        long expiresAt;
+
+        PendingPaste(Owner player, World world, String name, SchemReader.SchematicData data,
+                     List<BlockPlace> plan, PreviewService.Transform transform, long expiresAt) {
+            this.player = player;
+            this.world = world;
+            this.name = name;
+            this.data = data;
+            this.plan = plan;
+            this.transform = transform;
+            this.expiresAt = expiresAt;
+        }
+    }
+
+    /** Where the preview's confirm/cancel/transform commands land. */
+    public void setConfirmations(ConfirmationManager confirmations) {
+        this.confirmations = confirmations;
+    }
+
+    public boolean hasPendingPaste(Owner player) {
+        return pendingPastes.containsKey(player.id());
+    }
+
+    /** The plan as transformed: where the paste would go right now. */
+    private List<BlockPos> currentPositions(PendingPaste pp) {
+        List<BlockPos> base = new ArrayList<>(pp.plan.size());
+        for (BlockPlace b : pp.plan) base.add(b.pos);
+        return PreviewService.apply(pp.transform, base);
     }
 
     // ==================== DATA STRUCTURES ====================
@@ -413,7 +498,7 @@ public class SchematicLibrary {
         player.message(Colors.RED + "Unsupported schematic format.");
     }
 
-    /** Load a .schem off-thread, then place it where the player stands, a few blocks per tick. */
+    /** Load a .schem off-thread, then preview it where the player stands (FB-21). */
     private void pasteNative(Owner player, SchematicInfo info) {
         Path schematicFile = info.file();
         player.message(Colors.YELLOW + "Jarvis: Loading schematic: " + schematicFile.getFileName());
@@ -421,7 +506,7 @@ public class SchematicLibrary {
         platform.scheduler().async(() -> {
             try {
                 SchemReader.SchematicData data = schemReader.read(schematicFile);
-                platform.scheduler().sync(() -> placeSchematic(player, info.name(), data));
+                platform.scheduler().sync(() -> previewPaste(player, info.name(), data));
             } catch (Exception e) {
                 log.error("Failed to load schematic: " + e.getMessage(), e);
                 platform.scheduler().sync(() ->
@@ -430,21 +515,196 @@ public class SchematicLibrary {
         });
     }
 
+    /**
+     * Build the block plan for a schematic anchored at {@code origin}: every
+     * non-air palette entry, with its palette state resolved once.
+     */
+    private List<BlockPlace> plan(SchemReader.SchematicData data, BlockPos origin) {
+        BlockState[] palette = new BlockState[data.palette.length];
+        for (int i = 0; i < palette.length; i++) palette[i] = resolve(data.palette[i]);
+
+        List<BlockPlace> out = new ArrayList<>();
+        for (int i = 0; i < data.volume(); i++) {
+            int y = i / (data.width * data.length);
+            int remainder = i % (data.width * data.length);
+            int z = remainder / data.width;
+            int x = remainder % data.width;
+            int paletteIndex = data.blocks[i];
+            if (paletteIndex >= 0 && paletteIndex < palette.length) {
+                BlockState state = palette[paletteIndex];
+                if (state != null && !state.isAir()) {
+                    out.add(new BlockPlace(origin.offset(x + data.offsetX, y + data.offsetY, z + data.offsetZ), state));
+                }
+            }
+        }
+        return out;
+    }
+
+    /**
+     * Show the paste preview (FB-21): guardrails, outline, collisions, and the
+     * Confirm/Cancel question. Nothing is placed until {@link #confirmPaste}.
+     */
+    private void previewPaste(Owner player, String name, SchemReader.SchematicData data) {
+        World world = platform.world(player.world()).orElse(null);
+        if (world == null) return;
+        BlockPos origin = player.pos().block();
+        List<BlockPlace> plan = plan(data, origin);
+        if (plan.isEmpty()) {
+            player.message(Colors.RED + "Jarvis: That schematic has no blocks to place, sir.");
+            return;
+        }
+
+        // Same guardrails as an AI build: blocked blocks, size, distance, height.
+        List<BlockPos> positions = new ArrayList<>(plan.size());
+        List<String> specs = new ArrayList<>(plan.size());
+        for (BlockPlace b : plan) {
+            positions.add(b.pos);
+            specs.add(b.state.id());
+        }
+        List<String> violations = BuildPolicy.check(BuildPolicy.from(platform.config()),
+                positions, specs, origin, world.minY(), world.maxY());
+        if (!violations.isEmpty()) {
+            player.message(Colors.RED + "Jarvis: I can't paste that, sir: " + String.join("; ", violations) + ".");
+            return;
+        }
+
+        PreviewSettings s = PreviewSettings.from(platform.config());
+        PendingPaste pp = new PendingPaste(player, world, name, data, plan, PreviewService.Transform.identity(),
+                System.currentTimeMillis() + s.lifetimeSeconds() * 1000L);
+        pendingPastes.put(player.id(), pp);
+        if (confirmations != null) {
+            confirmations.setPending(player.id(), PASTE_CONFIRM_ACTION, new org.json.JSONObject(),
+                    "paste " + name + " (" + plan.size() + " blocks)");
+        }
+        drawPreview(pp);
+        reportPreview(pp);
+    }
+
+    /** Redraw the outline and collision ghosts for a pending paste. */
+    private void drawPreview(PendingPaste pp) {
+        PreviewSettings s = PreviewSettings.from(platform.config());
+        List<BlockPos> positions = currentPositions(pp);
+        pp.collisions = PreviewService.collisions(pp.world, positions);
+
+        if (pp.outline != null) pp.outline.cancel();
+        for (Entity g : pp.ghosts) g.remove();
+        pp.ghosts = List.of();
+
+        List<Vec3> outline = PreviewService.outline(positions, s.mode(), s.lineSpacing());
+        pp.outline = platform.scheduler().every(0L, 10L, t -> {
+            if (System.currentTimeMillis() > pp.expiresAt) {
+                expirePaste(pp);
+                return;
+            }
+            for (Vec3 v : outline) pp.world.particleDust(v, s.lineColor(), 1.0f);
+        });
+
+        if (!pp.collisions.isEmpty()) {
+            int cap = Math.min(pp.collisions.size(), s.maxCollisionMarkers());
+            pp.ghosts = pp.world.ghostBlocks(new ArrayList<>(pp.collisions.subList(0, cap)), true, s.collisionColor());
+        }
+    }
+
+    /** The collision report and the transform/confirm buttons. */
+    private void reportPreview(PendingPaste pp) {
+        PreviewSettings s = PreviewSettings.from(platform.config());
+        List<BlockPos> positions = currentPositions(pp);
+        int pct = PreviewService.collisionPercent(pp.collisions, positions);
+        String area = PreviewService.sizeText(positions);
+        String head = pp.collisions.isEmpty()
+                ? Colors.GREEN + "0 blok bentrok · area " + area + " · " + pp.plan.size() + " blok. "
+                : Colors.YELLOW + pp.collisions.size() + " dari " + pp.plan.size() + " blok bentrok ("
+                  + pct + "%) · area " + area + ". ";
+        pp.player.message(Colors.GOLD + "Jarvis: " + Colors.WHITE + head);
+        pp.player.rich(new RichLine()
+                .link(Colors.YELLOW + "[←Geser]", "/jarvis schematic move left", "Geser preview ke kiri")
+                .link(Colors.YELLOW + "[Geser→]", "/jarvis schematic move right", "Geser preview ke kanan")
+                .link(Colors.YELLOW + "[Naik]", "/jarvis schematic move up", "Geser preview ke atas")
+                .link(Colors.YELLOW + "[Turun]", "/jarvis schematic move down", "Geser preview ke bawah")
+                .link(Colors.LIGHT_PURPLE + "[Rotasi]", "/jarvis schematic rotate", "Putar preview 90°")
+                .link(Colors.LIGHT_PURPLE + "[Flip X]", "/jarvis schematic flip x", "Cermin sumbu X")
+                .link(Colors.LIGHT_PURPLE + "[Flip Z]", "/jarvis schematic flip z", "Cermin sumbu Z")
+                .link(Colors.AQUA + "[Tarik ke aku]", "/jarvis schematic take", "Ancarkan ke posisimu"));
+        pp.player.rich(new RichLine()
+                .link(Colors.GREEN + "[Konfirmasi]", "/jarvis confirm", "Paste sekarang")
+                .link(Colors.RED + " [Batal]", "/jarvis cancel", "Batalkan paste"));
+        pp.player.message(Colors.GRAY + "Garis tampil " + s.lifetimeSeconds() + "s · "
+                + (pp.collisions.size() > s.maxCollisionMarkers()
+                        ? pp.collisions.size() + " bentrok, " + s.maxCollisionMarkers() + " ditandai merah"
+                        : pp.collisions.size() + " bentrok ditandai merah tembus pandang") + ".");
+    }
+
+    /** Slide / rotate / flip / drag the pending paste and redraw. */
+    public boolean adjustPaste(Owner player, String kind) {
+        PendingPaste pp = pendingPastes.get(player.id());
+        if (pp == null) return false;
+        PreviewService.Transform t = pp.transform;
+        switch (kind) {
+            case "left" -> t = t.slid(-1, 0, 0);
+            case "right" -> t = t.slid(1, 0, 0);
+            case "up" -> t = t.slid(0, 1, 0);
+            case "down" -> t = t.slid(0, -1, 0);
+            case "forward" -> t = t.slid(0, 0, 1);
+            case "back" -> t = t.slid(0, 0, -1);
+            case "rotate" -> t = t.rotated();
+            case "flipx" -> t = t.flippedX();
+            case "flipz" -> t = t.flippedZ();
+            case "take" -> t = t.draggedTo(player.pos().block());
+            default -> { return false; }
+        }
+        pp.transform = t;
+        pp.expiresAt = System.currentTimeMillis()
+                + PreviewSettings.from(platform.config()).lifetimeSeconds() * 1000L;
+        drawPreview(pp);
+        reportPreview(pp);
+        return true;
+    }
+
+    /** The player said yes: stop the preview and place the plan. False when nothing was waiting. */
+    public boolean confirmPaste(Owner player) {
+        PendingPaste pp = pendingPastes.remove(player.id());
+        if (pp == null) return false;
+        if (pp.outline != null) pp.outline.cancel();
+        for (Entity g : pp.ghosts) g.remove();
+        clearPendingConfirmation(player);
+        placeSchematic(player, pp.name, pp.data, pp.plan, currentPositions(pp));
+        return true;
+    }
+
+    /** The player said no: drop the plan, nothing was placed. False when nothing was waiting. */
+    public boolean cancelPaste(Owner player) {
+        PendingPaste pp = pendingPastes.remove(player.id());
+        if (pp == null) return false;
+        if (pp.outline != null) pp.outline.cancel();
+        for (Entity g : pp.ghosts) g.remove();
+        clearPendingConfirmation(player);
+        player.message(Colors.GRAY + "Jarvis: Paste dropped, sir. Nothing was placed.");
+        return true;
+    }
+
+    private void expirePaste(PendingPaste pp) {
+        if (!pendingPastes.remove(pp.player.id(), pp)) return;
+        if (pp.outline != null) pp.outline.cancel();
+        for (Entity g : pp.ghosts) g.remove();
+        clearPendingConfirmation(pp.player);
+        pp.player.message(Colors.GRAY + "Jarvis: The preview ran out; nothing was pasted.");
+    }
+
+    private void clearPendingConfirmation(Owner player) {
+        if (confirmations != null && PASTE_CONFIRM_ACTION.equals(confirmations.getPendingAction(player.id()))) {
+            confirmations.clearPending(player.id());
+        }
+    }
+
     /** Place schematic blocks in the world. Server thread. */
-    private void placeSchematic(Owner player, String name, SchemReader.SchematicData data) {
+    private void placeSchematic(Owner player, String name, SchemReader.SchematicData data,
+                                List<BlockPlace> plan, List<BlockPos> positions) {
         World world = platform.world(player.world()).orElse(null);
         if (world == null) return;
         UndoService.Recorder record = undo.begin(player, world, "schematic: " + name, false);
-        BlockPos origin = player.pos().block();
         int blocksPerTick = platform.config().getInt("build.blocks-per-tick", 50);
 
-        // Resolve the palette once, through the registry, rather than every block.
-        BlockState[] palette = new BlockState[data.palette.length];
-        for (int i = 0; i < palette.length; i++) {
-            palette[i] = resolve(data.palette[i]);
-        }
-
-        final int total = data.volume();
+        final int total = plan.size();
         player.message(Colors.GREEN + "Placing " + total + " blocks ("
                 + data.width + "x" + data.height + "x" + data.length + ")...");
 
@@ -462,30 +722,16 @@ public class SchematicLibrary {
             int thisTickPlaced = 0;
 
             while (index[0] < total && thisTickPlaced < blocksPerTick) {
-                // Calculate position (Y, Z, X order in sponge schematic)
-                int y = index[0] / (data.width * data.length);
-                int remainder = index[0] % (data.width * data.length);
-                int z = remainder / data.width;
-                int x = remainder % data.width;
-
-                int paletteIndex = data.blocks[index[0]];
-
-                if (paletteIndex >= 0 && paletteIndex < palette.length) {
-                    BlockState state = palette[paletteIndex];
-                    if (state != null && !state.isAir()) {
-                        try {
-                            BlockPos at = origin.offset(x + data.offsetX, y + data.offsetY, z + data.offsetZ);
-                            BlockState was = world.block(at);
-                            if (!was.equals(state)) record.record(at, was, state.id());
-                            world.setBlock(at, state, false);
-                            placed[0]++;
-                        } catch (Exception e) {
-                            // Skip invalid blocks
-                        }
-                    }
+                int i = index[0]++;
+                BlockPlace b = plan.get(i);
+                try {
+                    BlockState was = world.block(positions.get(i));
+                    if (!was.equals(b.state)) record.record(positions.get(i), was, b.state.id());
+                    world.setBlock(positions.get(i), b.state, false);
+                    placed[0]++;
+                } catch (Exception e) {
+                    // Skip invalid blocks
                 }
-
-                index[0]++;
                 thisTickPlaced++;
             }
 

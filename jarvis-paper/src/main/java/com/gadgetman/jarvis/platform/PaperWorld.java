@@ -20,6 +20,11 @@ import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
 import org.bukkit.Particle;
 import org.bukkit.block.Block;
+import org.bukkit.entity.BlockDisplay;
+import org.bukkit.entity.Display;
+import org.bukkit.scoreboard.Scoreboard;
+import org.bukkit.scoreboard.Team;
+import org.bukkit.Color;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -164,6 +169,58 @@ public final class PaperWorld implements World {
             return;   // a particle that does not exist here is not worth a stack trace
         }
         w.spawnParticle(p, loc(at), count, spread, spread, spread);
+    }
+
+    @Override
+    public void particleDust(Vec3 at, int rgb, float size) {
+        w.spawnParticle(Particle.DUST, loc(at), 1,
+                new org.bukkit.Particle.DustOptions(Color.fromRGB(rgb), size));
+    }
+
+    @Override
+    public List<Entity> ghostBlocks(List<BlockPos> positions, boolean glowing, int teamColor) {
+        if (positions.isEmpty()) return List.of();
+        Scoreboard board = Bukkit.getScoreboardManager().getMainScoreboard();
+        String teamName = "jarvis_ghost_" + Integer.toHexString(teamColor);
+        Team team = board.getTeam(teamName);
+        if (team == null) {
+            team = board.registerNewTeam(teamName);
+            team.setColor(nearestChatColor(teamColor));
+            team.setOption(Team.Option.NAME_TAG_VISIBILITY, Team.OptionStatus.NEVER);
+        }
+        List<Entity> ghosts = new ArrayList<>(positions.size());
+        for (BlockPos p : positions) {
+            BlockDisplay display = w.spawn(loc(new Vec3(p.x() + 0.5, p.y() + 0.5, p.z() + 0.5)),
+                    BlockDisplay.class, e -> {
+                        e.setBlock(w.getBlockAt(p.x(), p.y(), p.z()).getBlockData());
+                        e.setGlowing(glowing);
+                        e.setGlowColorOverride(teamColor == 0 ? null : Color.fromRGB(teamColor));
+                        e.setBrightness(new Display.Brightness(15, 15));
+                        e.setTransformation(new org.bukkit.util.Transformation(
+                                new org.joml.Vector3f(0.0f, 0.0f, 0.0f),
+                                new org.joml.Quaternionf(),
+                                new org.joml.Vector3f(0.98f, 0.98f, 0.98f),
+                                new org.joml.Quaternionf()));
+                    });
+            team.addEntry(display.getUniqueId().toString());
+            ghosts.add(new PaperEntity(display));
+        }
+        return ghosts;
+    }
+
+    /** The nearest of Bukkit's 16 named colours to an rgb value, for team glows. */
+    private static org.bukkit.ChatColor nearestChatColor(int rgb) {
+        int best = Integer.MAX_VALUE;
+        org.bukkit.ChatColor bestC = org.bukkit.ChatColor.RED;
+        for (org.bukkit.ChatColor c : org.bukkit.ChatColor.values()) {
+            if (!c.isColor()) continue;
+            java.awt.Color cc = c.asBungee().getColor();
+            int d = Math.abs(cc.getRed() - ((rgb >> 16) & 0xFF))
+                    + Math.abs(cc.getGreen() - ((rgb >> 8) & 0xFF))
+                    + Math.abs(cc.getBlue() - (rgb & 0xFF));
+            if (d < best) { best = d; bestC = c; }
+        }
+        return bestC;
     }
 
     @Override

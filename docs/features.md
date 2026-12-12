@@ -99,6 +99,11 @@ Supports multiple AI backends with **tiered, Ollama-first routing** (new in 0.3.
 - `build.planner: json` restores the pre-0.9.0 block-list planner, which is also the
   automatic fallback if GraalJS cannot be loaded
 - Paste WorldEdit schematics by name (fuzzy matching — no need for exact filenames)
+- **Paste previews (FB-21):** `/jarvis schematic paste` never places a block
+  before you see it — a Litematica-style outline (coloured dust particles,
+  `box`/`box+shell`/`shell`), a collision report, and red translucent ghosts on
+  every block the paste would overwrite. Slide / rotate / flip / drag-to-me
+  before confirming; `yes`/`no`, `/jarvis confirm`/`cancel`, or the buttons.
 
 ### Lamplighter (new in 0.8.3)
 `/jarvis light [radius] [type] [spacing]` — Jarvis lights an area against mob
