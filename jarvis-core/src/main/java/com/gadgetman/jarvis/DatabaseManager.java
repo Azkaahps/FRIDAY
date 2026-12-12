@@ -229,6 +229,15 @@ public class DatabaseManager {
             ps.executeUpdate();
         }
 
+        // Reply visibility (FB-22) — see intent.ReplyVisibilityStore. One row
+        // per player: whether Jarvis's AI replies are private or public.
+        try (PreparedStatement ps = c.prepareStatement(
+                "CREATE TABLE IF NOT EXISTS reply_visibility (" +
+                "player_id VARCHAR(36) PRIMARY KEY, " +
+                "mode VARCHAR(10) NOT NULL)")) {
+            ps.executeUpdate();
+        }
+
         log.info("Database tables initialized successfully");
     }
 

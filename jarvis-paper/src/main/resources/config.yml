@@ -52,6 +52,14 @@ ai:
     min-interval-ms: 400   # Floor between chat lines so fast models don't spam
     providers: [openai, claude, gemini, grok, ollama]   # Remove one to keep it buffered
 
+  # ---- Reply visibility (FB-22) ----
+  # Where Jarvis's chat replies go: private (only the asker) or public (everyone).
+  # Each player can flip their own choice in /jarvis > Settings; this is the default.
+  reply-visibility: private       # private | public
+  public-includes-thinking: true  # when public: streamed "thinking" lines also broadcast
+  public-includes-errors: true    # when public: provider errors also broadcast
+  public-reply-prefix: ""         # optional prefix on public replies (e.g. "[Jarvis] ")
+
   # Provider priority for auto mode (tried top-to-bottom)
   # Providers without API keys (except ollama) are skipped.
   #

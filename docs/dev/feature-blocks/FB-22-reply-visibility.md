@@ -1,6 +1,6 @@
 # FB-22 — Visibilitas balasan AI per pemain (privat / publik)
 
-**Lane A · Size S · Branch `fb/22-reply-visibility`**
+**Lane A · Size S · Branch `fb/22-reply-visibility` · Status: done (2026-12-12)**
 
 ## Goal
 
