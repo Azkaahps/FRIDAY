@@ -21,7 +21,7 @@ Tests run: 423, Failures: 0, Errors: 0, Skipped: 0, Time: 53.8 s
 | Paper | **26.3** dipin sengaja (26.4 mematahkan Veinminer/TAB/Citizens) |
 | Alamat main | `basic-2.alstore.space:20798` · `online-mode=false` · view 8 / sim 6 |
 | Plugin wajib | Citizens **2.0.44-b4280**, WorldEdit **7.4.6** |
-| Jarvis live | `jarvis-paper-0.18.0.jar` **slim**, 26.516.892 B, sha256 `38dc5fd9…`, `api-version: 1.21` |
+| Jarvis live | `jarvis-paper-0.18.0.jar` **slim FB-24**, 26.703.111 B, sha256 `1449d8e5…` (2026-12-12 deploy, backup slot `96b375c2`) |
 | Config live | `provider: openai` → `tokenharbor/deepseek-v4.1-flash:free`; guardrails 8000/48/64/20 s; `navigator-range 64`; `auto-deposit true` |
 
 Jar **slim** = tanpa nested jar (`META-INF/jars/` kosong); GraalJS diunduh ke `libraries/` saat boot pertama.
